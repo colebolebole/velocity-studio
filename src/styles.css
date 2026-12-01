@@ -891,3 +891,13 @@ body.splash-revealing #statusbar { animation: status-in .55s .3s var(--spring-so
 .ff-card[hidden] { display: none; }
 .ff-card .bench-card-ic { color: var(--amber); background: rgba(230, 183, 58, .12); }
 .ff-dialog .setup-progress { margin: 6px 24px 8px; }
+
+/* While recording or streaming, drop the decorative GPU work (blurs over the live preview, glow loops):
+   whatever GPU time is left over goes to the capture and the encoder, which matters most on older graphics cards. */
+body.is-active-rec .stage-empty-card, body.is-live .stage-empty-card,
+body.is-active-rec .rec-badge, body.is-live .rec-badge,
+body.is-active-rec #pv-chip, body.is-live #pv-chip,
+body.is-active-rec #transport, body.is-live #transport { backdrop-filter: none; }
+body.is-active-rec #transport, body.is-live #transport { background: rgba(6, 14, 18, .94); }
+body.is-active-rec .stage-empty-card, body.is-live .stage-empty-card,
+body.is-active-rec .stage-empty-icon, body.is-live .stage-empty-icon { animation: none; }

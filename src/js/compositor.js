@@ -20,6 +20,10 @@ let frameHook = null;
 /** Called after every composited frame (used by the hardware-encoder recording path). */
 export const setFrameHook = (fn) => { frameHook = fn; };
 export const setRecordingFlag = (v) => { recordingFlag = v; };
+// The captureStream() track only needs a new frame requested while MediaRecorder is actually reading it;
+// pushing a frame into it on every tick otherwise costs the GPU process real time for nobody's benefit.
+let nativeCapture = false;
+export const setNativeCapture = (v) => { nativeCapture = v; };
 export const getFps = () => measuredFps;
 export const getSize = () => ({ w: canvas.width, h: canvas.height });
 
@@ -92,7 +96,7 @@ function draw() {
   if (sc) for (const item of sc.items) if (item.visible) drawItem(item);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
-  if (videoTrack && videoTrack.requestFrame) videoTrack.requestFrame();
+  if (nativeCapture && videoTrack && videoTrack.requestFrame) videoTrack.requestFrame();
   if (frameHook) frameHook();
 }
 

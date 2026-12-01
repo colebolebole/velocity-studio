@@ -193,6 +193,7 @@ async function startNative(enc) {
   };
   mr.onerror = (e) => { rec.error = (e.error && e.error.message) || 'Encoder error'; stop(); };
   compositor.setRecordingFlag(true);
+  compositor.setNativeCapture(true);
   mr.start(1000);
   rec.startedAt = performance.now();
   setPhase('recording');
@@ -201,13 +202,16 @@ async function startNative(enc) {
 }
 
 let lastIdx = -1;
+let slotPhase = null; // elapsed() at the first tick of this recording
+/** Diagnostics: how often a tick landed in an already-used frame slot, and how many slots were skipped. */
+export const slotStats = { calls: 0, same: 0, jumps: 0, skipped: 0 };
 let sizePoll = null;
 let sink = null;
 
 async function startFfmpeg(enc) {
   const s = state.settings;
   const { w, h } = compositor.getSize();
-  try { frames.prepare(); } catch (err) { return { ok: false, error: `GPU converter: ${err.message}` }; }
+  try { await frames.prepare(); } catch (err) { return { ok: false, error: `GPU converter: ${err.message}` }; }
   const target = resolveTarget(enc, s.container);
   const r = await window.api.encStart({
     dir: s.recPath, name: formatName(s.filename), target,
@@ -221,6 +225,7 @@ async function startFfmpeg(enc) {
   rec.path = r.path;
   rec.target = target;
   lastIdx = -1;
+  slotPhase = null;
 
   // Audio goes to its own Opus file (cheap), muxed with the GPU-encoded video when recording stops.
   rec.amr = null;
@@ -242,20 +247,28 @@ async function startFfmpeg(enc) {
   rec.startedAt = performance.now();
   if (rec.amr) rec.amr.start(500);
   sink = {
+    kind: 'enc',
+    id: () => rec.id,
     // Frame slots are derived from active recording time, so pauses leave no gap and stalls are back-filled by the encoder process.
     due: () => {
       if (rec.phase !== 'recording' || !rec.ff) return null;
-      const idx = Math.floor((elapsed() * state.settings.fps) / 1000);
-      if (idx <= lastIdx) return null;
+      // Slot 0 is the first tick and slots are rounded, so a tick that arrives a few ms early or late still lands in
+      // its own slot (floor() against an arbitrary grid made ticks near a slot edge collide and skip slots).
+      const el = elapsed();
+      if (slotPhase === null) slotPhase = el;
+      const idx = Math.max(0, Math.round(((el - slotPhase) * state.settings.fps) / 1000));
+      slotStats.calls++;
+      if (idx <= lastIdx) { slotStats.same++; return null; }
+      if (lastIdx >= 0 && idx - lastIdx > 1) { slotStats.jumps++; slotStats.skipped += idx - lastIdx - 1; }
       lastIdx = idx;
       return idx;
     },
-    send: (buf, idx) => { if (rec.ff && isActive()) window.api.encFrame(rec.id, idx, buf); },
   };
   frames.addSink(sink);
   sizePoll = setInterval(async () => {
     const st = await window.api.encSize(rec.id);
-    if (st) { rec.bytes = st.bytes; rec.dropped = st.dropped; }
+    // "Dropped" = frames lost or slots the pipeline had to repeat: what you would see as stutter.
+    if (st) { rec.bytes = st.bytes; rec.dropped = st.dropped + (st.filled || 0); }
   }, 1000);
   setPhase('recording');
   if (s.minimizeOnRecord) window.api.minimize();
@@ -294,11 +307,13 @@ export async function stop() {
     const audioOffsetMs = rec.amr && rec.audioStartAt ? rec.audioStartAt - rec.startedAt : 0;
     result = await window.api.encStop(rec.id, {
       target: rec.target, codec: encoder.codec, audioBitrate: state.settings.audioBitrate, audioOffsetMs, durationMs,
+      framesSent: frames.sentCount('enc', rec.id), // frames travel on a different channel than this call: main waits for them
     });
     rec.ff = false;
     rec.amr = null;
   } else {
     await new Promise((resolve) => { mr.onstop = resolve; try { mr.stop(); } catch { resolve(); } });
+    compositor.setNativeCapture(false);
     await rec.chain;
     result = await window.api.recClose(rec.id, {
       target: resolveTarget(encoder, state.settings.container),

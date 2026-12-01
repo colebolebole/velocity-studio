@@ -3,6 +3,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const invoke = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 
+// The main process hands us a MessagePort for video frames; pass it on to the page (contextIsolation keeps
+// ports out of contextBridge, but window.postMessage can transfer them to the main world).
+ipcRenderer.on('frame-port', (e) => { window.postMessage('velocity:frame-port', '*', e.ports); });
+
 contextBridge.exposeInMainWorld('api', {
   info: () => invoke('app:info'),
   listSources: (opts) => invoke('sources:list', opts),

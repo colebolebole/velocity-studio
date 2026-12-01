@@ -1,7 +1,7 @@
 'use strict';
 const {
   app, BrowserWindow, ipcMain, desktopCapturer, session, dialog,
-  globalShortcut, shell, screen, Menu, safeStorage, net: electronNet,
+  globalShortcut, shell, screen, Menu, safeStorage, net: electronNet, MessageChannelMain,
 } = require('electron');
 const net = require('net');
 const { overlayFor } = require('./taskbar');
@@ -33,6 +33,19 @@ let recSeq = 0;
 /* ffmpeg is downloaded on first launch into <userData>/ffmpeg/<version> (see ffmpeg-builds.js). When running
    from source, vendor/ffmpeg(-legacy) from `npm run ffmpeg` is used if the app hasn't downloaded its own copy. */
 const IS_WIN = process.platform === 'win32';
+
+/* While recording or streaming, run the app (and its ffmpeg) one notch above normal priority, like OBS does, so a
+   heavy game in the foreground can't starve the capture and encode and cause stutter. Restored when nothing runs. */
+const PRIO = os.constants.priority;
+let boosted = false;
+function setPrio(pid, level) { try { if (pid) os.setPriority(pid, level); } catch { /* process gone or not permitted */ } }
+function updateBoost() {
+  const want = encs.size > 0 || streams.size > 0;
+  if (want === boosted) return;
+  boosted = want;
+  const level = want ? PRIO.PRIORITY_ABOVE_NORMAL : PRIO.PRIORITY_NORMAL;
+  try { for (const m of app.getAppMetrics()) setPrio(m.pid, level); } catch { /* ignore */ }
+}
 const ffDir = (which) => path.join(app.getPath('userData'), 'ffmpeg', FFMPEG[which].version);
 
 /* Linux / macOS: the pinned builds are Windows binaries, so use the system's ffmpeg instead
@@ -88,6 +101,7 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  win.webContents.on('did-finish-load', openFramePort);
   win.once('ready-to-show', () => win.show());
   // If a recording is running, let the renderer finalise the file before the window goes away.
   win.on('close', (e) => {
@@ -540,7 +554,9 @@ function encoderArgs(o) {
 
   if (fam === 'nvenc') {
     a.push('-preset', preset, '-tune', 'hq', '-spatial-aq', '1', '-g', gop);
-    if (!o.live) a.push('-rc-lookahead', '16');
+    // Lookahead runs on the GPU's shader cores: worth it for the quality presets, wasted load on the fast ones
+    // (and on older cards, where those cores are scarce).
+    if (!o.live && ['p5', 'p6', 'p7'].includes(preset)) a.push('-rc-lookahead', '16');
     if (o.ffCodec === 'h264_nvenc') a.push('-profile:v', 'high', '-bf', '2');
     else if (o.ffCodec === 'hevc_nvenc') a.push('-profile:v', 'main', '-bf', '2');
     if (rc === 'cbr') a.push('-rc', 'cbr', ...cbr);
@@ -731,23 +747,49 @@ ipcMain.handle('enc:start', async (_e, o) => {
     return { ok: false, error: s.err.trim().split('\n').pop() || 'Encoder failed to start.' };
   }
   encs.set(id, s);
+  setPrio(proc.pid, PRIO.PRIORITY_ABOVE_NORMAL);
+  updateBoost();
   return { ok: true, id, path: finalPath };
 });
 
-ipcMain.on('enc:frame', (_e, id, idx, data) => {
+/* Video frames come from the renderer over a dedicated MessagePort: the renderer transfers each NV12 buffer
+   (no structured-clone of several MB per frame on the UI thread). ipcRenderer.send stays as a fallback. */
+let framePort = null;
+function openFramePort() {
+  if (!win || win.isDestroyed()) return;
+  if (framePort) { try { framePort.close(); } catch { /* already closed */ } }
+  const { port1, port2 } = new MessageChannelMain();
+  port1.on('message', (e) => {
+    const m = e.data;
+    if (!m) return;
+    if (m.k === 'enc') onEncFrame(m.id, m.idx, m.d);
+    else if (m.k === 'stream') onStreamFrame(m.id, m.d);
+  });
+  port1.start();
+  framePort = port1;
+  win.webContents.postMessage('frame-port', null, [port2]);
+}
+
+ipcMain.on('enc:frame', (_e, id, idx, data) => onEncFrame(id, idx, data));
+function onEncFrame(id, idx, data) {
   const s = encs.get(id);
-  if (!s || s.closed || s.failed) return;
+  if (!s) return;
+  s.msgs = (s.msgs || 0) + 1; // every frame message that arrived, kept or not (enc:stop waits for the renderer's count)
+  if (s.closed || s.failed) return;
   const buf = toBuf(data);
-  if (buf.length !== s.frameSize) return;
+  if (buf.length !== s.frameSize) { s.badSize = (s.badSize || 0) + 1; return; }
   if (idx < s.nextIdx) { s.dropped++; return; }
   const stdin = s.proc.stdin;
   // Recording prefers buffering (~96 MB) over dropping; a stalled encoder still can't grow memory without bound.
   if (stdin.writableLength > Math.max(8, Math.floor(96e6 / s.frameSize)) * s.frameSize) { s.dropped++; return; }
+  s.recv = (s.recv || 0) + 1;
+  s.filled = (s.filled || 0) + Math.max(0, idx - s.nextIdx); // repeated frames: the pipeline missed these slots
   for (; s.nextIdx < idx; s.nextIdx++) stdin.write(s.last || buf); // fill gaps so timing stays constant-rate
   stdin.write(buf);
+  s.maxBacklog = Math.max(s.maxBacklog || 0, stdin.writableLength);
   s.last = buf;
   s.nextIdx = idx + 1;
-});
+}
 
 ipcMain.on('enc:audio', (_e, id, data) => {
   const s = encs.get(id);
@@ -759,7 +801,7 @@ ipcMain.handle('enc:size', (_e, id) => {
   if (!s) return null;
   let bytes = 0;
   try { bytes = fs.statSync(s.vPath).size + s.audio.bytesWritten; } catch { /* file not flushed yet */ }
-  return { bytes, dropped: s.dropped };
+  return { bytes, dropped: s.dropped, filled: s.filled || 0, recv: s.recv || 0, msgs: s.msgs || 0, badSize: s.badSize || 0, maxBacklogMB: (s.maxBacklog || 0) / 1e6 };
 });
 
 function runMux(ff, args) {
@@ -775,14 +817,18 @@ function runMux(ff, args) {
 ipcMain.handle('enc:stop', async (_e, id, o = {}) => {
   const s = encs.get(id);
   if (!s) return { ok: false, error: 'Unknown recording' };
+  // Frames arrive on the frame port, this call on the IPC channel; the two can overtake each other, so wait
+  // (briefly) until every frame the renderer says it sent has been received.
+  if (o.framesSent) for (let i = 0; i < 600 && (s.msgs || 0) < o.framesSent; i++) await new Promise((r) => setTimeout(r, 5));
   s.closed = true;
   try { s.proc.stdin.end(); } catch { /* already closed */ }
   const code = await Promise.race([s.exited, new Promise((r) => setTimeout(() => r('timeout'), 60000))]);
   if (code === 'timeout') { try { s.proc.kill(); } catch { /* ignore */ } }
   await new Promise((r) => s.audio.end(r));
   encs.delete(id);
+  updateBoost();
 
-  const rm = (p) => { try { fs.unlinkSync(p); } catch { /* ignore */ } };
+  const rm =(p) => { try { fs.unlinkSync(p); } catch { /* ignore */ } };
   if (code !== 0 || !fs.existsSync(s.vPath) || fs.statSync(s.vPath).size === 0) {
     rm(s.aPath);
     const keep = fs.existsSync(s.vPath) && fs.statSync(s.vPath).size > 0;
@@ -889,6 +935,7 @@ function spawnStream(s) {
   s.backlogDrops = 0;
   const proc = spawn(ff, streamArgs(s, ff), { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   s.proc = proc;
+  setPrio(proc.pid, PRIO.PRIORITY_ABOVE_NORMAL);
   streamStatus(s, s.attempts > 0 ? 'reconnecting' : 'connecting', { attempt: s.attempts });
   proc.stdin.on('error', () => { /* ffmpeg exited; close handler deals with it */ });
   proc.stderr.on('data', (d) => { s.err += d.toString(); if (s.err.length > 4000) s.err = s.err.slice(-2000); });
@@ -942,6 +989,7 @@ function teardownStream(s) {
   try { if (s.sock) s.sock.destroy(); } catch { /* ignore */ }
   try { s.server.close(); } catch { /* ignore */ }
   streams.delete(s.id);
+  updateBoost();
 }
 
 ipcMain.handle('stream:start', async (_e, o) => {
@@ -967,17 +1015,19 @@ ipcMain.handle('stream:start', async (_e, o) => {
   s.port = s.server.address().port;
   streams.set(s.id, s);
   spawnStream(s);
+  updateBoost();
   return { ok: true, id: s.id };
 });
 
-ipcMain.on('stream:frame', (_e, id, data) => {
+ipcMain.on('stream:frame', (_e, id, data) => onStreamFrame(id, data));
+function onStreamFrame(id, data) {
   const s = streams.get(id);
   if (!s || s.closed || !s.proc || !s.proc.stdin.writable) return;
   const buf = toBuf(data);
   if (buf.length !== s.frameSize) return;
   if (s.proc.stdin.writableLength > s.frameSize * 4) { s.backlogDrops++; return; } // encoder/network too slow: drop, never stall the app
   s.proc.stdin.write(buf);
-});
+}
 
 ipcMain.on('stream:audio', (_e, id, data) => {
   const s = streams.get(id);

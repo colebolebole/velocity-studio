@@ -79,7 +79,7 @@ export async function start() {
   const outH = Math.min(h, cfg.height || h);
   const outW = Math.round(((outH * 16) / 9) / 2) * 2;
   const outFps = Math.min(canvasFps, cfg.fps || canvasFps);
-  try { frames.prepare(); } catch (err) { return { ok: false, error: `GPU converter: ${err.message}` }; }
+  try { await frames.prepare(); } catch (err) { return { ok: false, error: `GPU converter: ${err.message}` }; }
 
   st.error = '';
   st.kbps = 0; st.fps = 0; st.dropped = 0; st.attempt = 0; st.startedAt = 0;
@@ -96,13 +96,14 @@ export async function start() {
   let last = 0;
   const interval = 1000 / outFps;
   sink = {
+    kind: 'stream',
+    id: () => st.id,
     due: (now) => {
-      if (st.phase === 'idle' || st.phase === 'stopping') return null;
+      if (st.phase === 'idle' || st.phase === 'stopping' || !st.id) return null;
       if (now - last < interval - 3) return null;
       last = now;
       return true;
     },
-    send: (buf) => { if (st.id) window.api.streamFrame(st.id, buf); },
   };
   frames.addSink(sink);
   audio.setPcmListener((pcm) => { if (st.id) window.api.streamAudio(st.id, pcm); });
