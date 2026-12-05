@@ -9,6 +9,7 @@ import { resetAll, sync } from './resources.js';
 import { icon } from './icons.js';
 import * as audio from './audio.js';
 import * as stream from './stream.js';
+import * as link from './link.js';
 import { openBenchmark, driverHint } from './benchmark.js';
 import { installFromSettings } from './ffmpeg-setup.js';
 
@@ -23,7 +24,7 @@ export async function applyHotkeys() {
 }
 
 /** A titled group of fields inside a settings pane. */
-const SECTION_ICONS = { Encoder: 'gauge', File: 'folder', Canvas: 'display', 'Mixer sources': 'mic', Encoding: 'sliders', 'Global hotkeys': 'keyboard', Behavior: 'gear', Reset: 'refresh', Destination: 'stream', Quality: 'gauge' };
+const SECTION_ICONS = { Encoder: 'gauge', File: 'folder', Canvas: 'display', 'Mixer sources': 'mic', Encoding: 'sliders', 'Global hotkeys': 'keyboard', Behavior: 'gear', Reset: 'refresh', Destination: 'stream', Quality: 'gauge', 'Velocity Link': 'link' };
 function section(title, ...children) {
   return h('section', { class: 'set-section' },
     h('h3', { class: 'set-title' }, h('span', { class: 'set-ic', html: icon(SECTION_ICONS[title] || 'gear', 12) }), title),
@@ -273,6 +274,30 @@ export function openSettings() {
       }, 'Reset to defaults'))),
   );
 
+  /* ---- Network (Velocity Link) ---- */
+  const lk = d.link;
+  if (!/^\d{6}$/.test(lk.code || '')) lk.code = link.newCode();
+  const codeOut = h('span', { class: 'link-code' }, lk.code);
+  const newCodeBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { lk.code = link.newCode(); codeOut.textContent = lk.code; } }, 'New code');
+  const lkName = h('input', { type: 'text', class: 'text-input', value: lk.name, placeholder: link.shareName(), maxlength: 48, spellcheck: false });
+  lkName.addEventListener('input', () => { lk.name = lkName.value.trim(); });
+  const lkBitrate = select([10, 20, 40, 80].map((m) => ({ value: m, label: `${m} Mbps${m === 20 ? ' (Wi-Fi)' : m === 40 ? ' (Ethernet)' : ''}` })), lk.bitrate, (v) => { lk.bitrate = Number(v); });
+  const lkStatus = h('p', { class: 'note link-status' }, '…');
+  window.api.linkStatus().then((st) => {
+    if (!st.enabled) { lkStatus.textContent = 'Sharing is off.'; return; }
+    const n = link.viewerNames();
+    lkStatus.textContent = `Sharing as “${link.shareName()}” on ${st.addresses.join(', ') || 'this PC'}${st.port !== link.DEFAULT_PORT ? ` (port ${st.port})` : ''}. ${n.length ? `Sending to ${n.join(', ')}.` : 'No one is receiving yet.'}`;
+  }).catch(() => { lkStatus.textContent = ''; });
+  const linkPane = h('div', { class: 'pane' },
+    section('Velocity Link',
+      checkbox('Share this PC’s output on the local network', lk.enabled, (v) => { lk.enabled = v; }),
+      h('p', { class: 'note' }, 'Another PC running Velocity Studio can add this PC as a source (+ under Sources → Velocity Link) and record or stream it, like NDI with OBS. It receives the active scene with the mixed audio, over Wi-Fi or Ethernet, encrypted.'),
+      h('div', { class: 'grid2' }, field('Name on the network', lkName), field('Pairing code', h('div', { class: 'row tight' }, codeOut, newCodeBtn))),
+      field('Maximum bitrate', lkBitrate),
+      h('p', { class: 'note' }, 'The other PC needs the pairing code once. The picture adapts by itself when the network can’t keep up. The first time you switch sharing on, Windows may ask whether Velocity Studio may use the network: allow it on private networks.'),
+      lkStatus),
+  );
+
   /* ---- Stream ---- */
   const sc = d.stream;
   const streaming = stream.isActive();
@@ -335,8 +360,8 @@ export function openSettings() {
   );
   refreshService();
 
-  const tabs = [['Output', out], ['Video', video], ['Audio', audioPane], ['Stream', streamPane], ['Hotkeys', hotkeys], ['General', general]];
-  const TAB_ICONS = { Output: 'gauge', Video: 'display', Audio: 'sliders', Stream: 'stream', Hotkeys: 'keyboard', General: 'gear' };
+  const tabs = [['Output', out], ['Video', video], ['Audio', audioPane], ['Stream', streamPane], ['Network', linkPane], ['Hotkeys', hotkeys], ['General', general]];
+  const TAB_ICONS = { Output: 'gauge', Video: 'display', Audio: 'sliders', Stream: 'stream', Network: 'network', Hotkeys: 'keyboard', General: 'gear' };
   const nav = h('div', { class: 'tabs-nav' });
   const ind = h('span', { class: 'tab-ind', 'aria-hidden': 'true' });
   nav.append(ind);
@@ -414,6 +439,7 @@ function applySettings(d) {
   }
   window.api.protect(d.hideFromCapture);
   applyHotkeys();
+  if (JSON.stringify(old.link) !== JSON.stringify(d.link)) link.applyConfig();
   save();
   emit('settings');
   emit('items');

@@ -100,18 +100,29 @@ function recoverChannels() {
 
 /* ---- source selection: one dropdown value per channel ---- */
 export const SYSTEM_AUDIO = '__system';
-export const sourceValue = (cfg) => (cfg.kind === 'desktop' ? SYSTEM_AUDIO : (cfg.deviceId || 'default'));
+export const sourceValue = (cfg) => (cfg.kind === 'desktop' ? SYSTEM_AUDIO : cfg.kind === 'link' ? cfg.linkKey : (cfg.deviceId || 'default'));
 export function setSource(cfg, value) {
   if (value === SYSTEM_AUDIO) { cfg.kind = 'desktop'; return; }
+  if (String(value).startsWith('link:')) { cfg.kind = 'link'; cfg.linkKey = value; return; }
   cfg.kind = 'input';
   cfg.deviceId = value;
 }
 export async function sourceOptions() {
   const inputs = await listInputs();
+  // Velocity Link sources in any scene can feed a channel too.
+  const links = new Map();
+  for (const sc of state.scenes) {
+    for (const it of sc.items) {
+      if (it.kind !== 'link') continue;
+      const key = `link:${(it.props.host || '').trim().toLowerCase()}:${Number(it.props.port) || 47817}`;
+      if (!links.has(key)) links.set(key, { value: key, label: `${it.name} (Velocity Link audio)` });
+    }
+  }
   return [
     { value: SYSTEM_AUDIO, label: 'System audio (everything you hear, loopback)' },
     { value: 'default', label: 'Default microphone' },
     ...inputs.filter((d) => d.id !== 'default').map((d) => ({ value: d.id, label: d.label })),
+    ...links.values(),
   ];
 }
 
@@ -129,7 +140,21 @@ export async function listInputs() {
   return devs.filter((d) => d.kind === 'audioinput' && d.deviceId !== 'communications').map((d, i) => ({ id: d.deviceId, label: d.label || `Microphone ${i + 1}` }));
 }
 
+/* Audio arriving with a Velocity Link source (see link.js); a 'link' mixer channel plays it. */
+const linkStreams = new Map(); // link key -> MediaStream
+export function setLinkStream(key, stream) {
+  if (stream) linkStreams.set(key, stream); else linkStreams.delete(key);
+  if (!ctx) return;
+  for (const cfg of state.audio) if (cfg.kind === 'link' && cfg.linkKey === key) startChannel(cfg);
+}
+
 async function getStream(cfg) {
+  if (cfg.kind === 'link') {
+    const s = linkStreams.get(cfg.linkKey);
+    const t = s && s.getAudioTracks()[0];
+    if (!t) throw new Error('Waiting for the Velocity Link source');
+    return new MediaStream([t]);
+  }
   if (cfg.kind === 'desktop') {
     // Windows system-audio loopback: needs a (throw-away) screen video track alongside it.
     const screens = await window.api.listSources({ types: ['screen'], thumb: 2 });
@@ -193,7 +218,8 @@ export function stopChannel(id) {
   const ch = channels.get(id);
   if (!ch) return;
   channels.delete(id);
-  try { if (ch.stream) ch.stream.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
+  // A link channel only borrows the source's track: stopping it would cut the source's own audio.
+  try { if (ch.stream && ch.cfg.kind !== 'link') ch.stream.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
   try { if (ch.src) ch.src.disconnect(); if (ch.gain) ch.gain.disconnect(); if (ch.splitter) ch.splitter.disconnect(); } catch { /* ignore */ }
 }
 

@@ -12,6 +12,7 @@ export const KINDS = [
   { kind: 'image', label: 'Image', icon: 'image', base: 'Image' },
   { kind: 'text', label: 'Text', icon: 'text', base: 'Text' },
   { kind: 'color', label: 'Color Source', icon: 'color', base: 'Color Source' },
+  { kind: 'link', label: 'Velocity Link (another PC)', icon: 'link', base: 'Velocity Link' },
 ];
 export const kindInfo = (k) => KINDS.find((x) => x.kind === k) || KINDS[0];
 
@@ -147,15 +148,69 @@ export async function sourceDialog(kind, item = null) {
     body.append(field('Color', c));
   }
 
+  let stopDiscovery = null;
+  if (kind === 'link') {
+    const p = draft.props;
+    const hostIn = h('input', { type: 'text', class: 'text-input', value: p.host, placeholder: 'e.g. 192.168.1.20 or GAMING-PC', spellcheck: false });
+    const codeIn = h('input', { type: 'text', class: 'text-input link-code-in', value: p.code, placeholder: '6 digits', inputmode: 'numeric', maxlength: 6, autocomplete: 'off' });
+    hostIn.addEventListener('input', () => { const [hst, prt] = hostIn.value.trim().split(':'); p.host = hst || ''; p.port = Number(prt) || 47817; });
+    codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.replace(/\D/g, '').slice(0, 6); p.code = codeIn.value; });
+    nameInput.addEventListener('input', () => { nameInput.dataset.touched = '1'; });
+    const list = h('div', { class: 'link-list' }, h('div', { class: 'grid-empty' }, 'Looking for PCs sharing their output…'));
+    let picked = p.host ? `${p.host}:${p.port}` : '';
+    const render = (peers) => {
+      list.replaceChildren();
+      if (!peers.length) {
+        list.append(h('div', { class: 'grid-empty' }, 'No PCs found yet. On the PC you want to receive from, open Settings → Network and switch on sharing, or type its address below.'));
+        return;
+      }
+      for (const peer of peers) {
+        const id = `${peer.host}:${peer.port}`;
+        const card = h('button', { class: `link-peer ${picked === id ? 'selected' : ''}`, type: 'button' },
+          h('span', { class: 'link-peer-ic', html: icon('link', 18) }),
+          h('span', { class: 'link-peer-text' }, h('b', {}, peer.name), h('small', {}, peer.port === 47817 ? peer.host : id)));
+        card.onclick = () => {
+          picked = id;
+          p.host = peer.host; p.port = peer.port; p.peerName = peer.name;
+          hostIn.value = peer.port === 47817 ? peer.host : id;
+          if (!item && nameInput.dataset.touched !== '1') nameInput.value = uniqueName(`${peer.name} (Link)`);
+          list.querySelectorAll('.link-peer').forEach((c) => c.classList.toggle('selected', c === card));
+          codeIn.focus();
+        };
+        list.append(card);
+      }
+    };
+    let alive = true;
+    const poll = async () => {
+      if (!alive) return;
+      try { render(await window.api.linkDiscover()); } catch { /* ignore */ }
+      setTimeout(poll, 1500);
+    };
+    poll();
+    stopDiscovery = () => { alive = false; };
+    body.append(
+      h('div', { class: 'grid-head' }, h('span', { class: 'field-label' }, 'PCs on your network')),
+      list,
+      h('div', { class: 'grid2' }, field('Address', hostIn), field('Pairing code', codeIn)),
+      h('p', { class: 'note' }, 'Receives the other PC’s output (its scene with audio) over the network, like NDI. The pairing code is shown on the other PC in Settings → Network. Its audio gets its own channel in the mixer.'),
+    );
+    validate = () => {
+      if (!p.host) { toast('Pick a PC from the list or type its address.', { kind: 'warn' }); return false; }
+      if (!/^\d{6}$/.test(p.code || '')) { toast('Enter the 6-digit pairing code shown on the other PC.', { kind: 'warn' }); return false; }
+      return true;
+    };
+  }
+
   const r = await modal({
     title: item ? `Properties for '${item.name}'` : `Add ${info.label}`,
-    width: kind === 'display' || kind === 'window' ? 720 : 520,
+    width: kind === 'display' || kind === 'window' ? 720 : kind === 'link' ? 600 : 520,
     body,
     buttons: [
       { label: 'Cancel', value: null },
       { label: item ? 'Apply' : 'Add', primary: true, value: 'ok', onClick: () => validate() },
     ],
   });
+  if (stopDiscovery) stopDiscovery();
   if (r !== 'ok') return null;
   draft.name = nameInput.value.trim() || info.base;
   return draft;
@@ -169,6 +224,7 @@ function defaultProps(kind) {
     case 'image': return { path: '' };
     case 'text': return { text: 'Hello, world!', fontFamily: 'Segoe UI', fontSize: 72, color: '#ffffff', bold: true, italic: false, align: 'left', bg: false, bgColor: '#000000', outline: false, outlineColor: '#000000' };
     case 'color': return { color: '#3a6df0' };
+    case 'link': return { host: '', port: 47817, code: '', peerName: '' };
     default: return {};
   }
 }

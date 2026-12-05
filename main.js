@@ -5,6 +5,7 @@ const {
 } = require('electron');
 const net = require('net');
 const { overlayFor } = require('./taskbar');
+const setupLink = require('./link-main');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -16,11 +17,11 @@ const SELFTEST = process.argv.includes('--selftest');
 
 // Keep rendering / timers alive while the window is minimised or covered —
 // essential for a recorder that composites in the renderer.
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+// WebRtcHideLocalIpsWithMdns off: Velocity Link (LAN WebRTC) needs plain host candidates; the app loads no web content.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,WebRtcHideLocalIpsWithMdns');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-app.commandLine.appendSwitch('enable-features', 'WebRtcHideLocalIpsWithMdns');
 
 if (!app.requestSingleInstanceLock() && !SELFTEST) {
   app.quit();
@@ -124,6 +125,7 @@ app.on('second-instance', () => {
 });
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => {
+  try { link.close(); } catch { /* ignore */ }
   globalShortcut.unregisterAll();
   for (const r of recs.values()) { try { r.stream.end(); } catch { /* ignore */ } }
   for (const s of streams.values()) { try { s.closed = true; if (s.proc) s.proc.kill(); } catch { /* ignore */ } }
@@ -133,7 +135,11 @@ app.on('will-quit', () => {
 /* ------------------------------------------------------------------ */
 /* App info                                                            */
 /* ------------------------------------------------------------------ */
+// Velocity Link: share this PC's output with another Velocity Studio on the network (see link-main.js).
+const link = setupLink({ ipcMain, getWin: () => win });
+
 ipcMain.handle('app:info', () => ({
+  hostname: os.hostname(),
   version: app.getVersion(),
   defaultRecDir: defaultRecDir(),
   ffmpeg: !!ffmpegPath(),

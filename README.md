@@ -24,6 +24,7 @@
   <a href="https://github.com/colebolebole/velocity-studio/releases/latest"><b>Download</b></a> ·
   <a href="#features">Features</a> ·
   <a href="#building-the-installer">Build</a> ·
+  <a href="#velocity-link">Velocity Link</a> ·
   <a href="#building-on-linux">Linux</a> ·
   <a href="#license">License</a>
 </p>
@@ -45,6 +46,7 @@ On first launch the app offers to download **ffmpeg** (about 120 MB, one time), 
 - **Live streaming** - Twitch, YouTube Live, Facebook Live, Kick, Restream, or any custom RTMP/RTMPS ingest (TikTok, Instagram, X, Rumble...). Encodes with NVENC, AMD AMF or Intel Quick Sync (or x264 on the CPU, with a selectable preset), CBR with 2 s keyframes, optional downscale / lower fps, auto-reconnect. Stream keys are encrypted with Windows DPAPI and never written to the settings file. Streaming and recording can run at once.
 - **Hardware & software encoding** - NVIDIA NVENC, AMD AMF and Intel Quick Sync (H.264, HEVC and AV1 where the GPU supports it), plus x264 / x265 on the CPU. Each encoder is auto-detected; Settings -> Output lets you pick Automatic, Hardware, Software or Built-in, then the encoder, its own presets, VBR / CBR / constant quality and the keyframe interval. Frames are converted to NV12 on the GPU and piped to the bundled ffmpeg 9.1.
   - ffmpeg 9.1's NVENC needs **NVIDIA driver 610 or newer**. If any GPU's encoder (NVENC, AMF or Quick Sync) won't start on ffmpeg 9.1, usually because of an older driver, the app also downloads the smaller ffmpeg 6.1.1 compatibility build (about 30 MB) and uses it for just those encoders. If it doesn't help, it's removed again. Settings and the benchmark suggest a driver update when a GPU's encoder doesn't start.
+- **Velocity Link (two-PC setups, like NDI / DistroAV)** - send one PC's output (its active scene plus the mixed audio) to another PC running Velocity Studio over Wi-Fi or Ethernet, and record or stream it from there. On the sending PC switch on Settings -> Network -> "Share this PC's output"; on the other PC add a source with + -> Velocity Link, pick the PC from the list (found automatically) and type the 6-digit pairing code it shows. The audio gets its own mixer channel. Hardware H.264 on NVIDIA / AMD / Intel GPUs, about 100 ms latency, the bitrate adapts when the network can't keep up, and it reconnects by itself. See [Velocity Link](#velocity-link).
 - **Smooth capture pipeline** - the GPU conversion, read-back and hand-off to ffmpeg run in a background worker, several frames deep, so recording and streaming don't stall the interface or repeat frames (at 1440p60 on an RTX 4070 Ti: under 1% repeated frames, where the old single-threaded path repeated about 17%). While recording or streaming, the app and ffmpeg run at above-normal priority and the decorative blur effects switch off. Frames the pipeline missed show up as "dropped" next to the REC timer.
 - **Encoder benchmark** - on first launch (and whenever the graphics card changes) Velocity Studio times real encodes at your output resolution and frame rate with every encoder your PC supports, finds the best-quality preset each one sustains in real time, and recommends a recording profile and streaming encoder. Works on any GPU or CPU-only PC; re-run it any time from Settings -> Output.
 - **Recording** - also Chromium's H.264, VP9, VP8 and AV1 encoders as a fallback; 720p-4K at 24-60 fps; MP4 / MKV / WebM; bitrate control; pause/resume; streamed straight to disk.
@@ -55,6 +57,16 @@ On first launch the app offers to download **ffmpeg** (about 120 MB, one time), 
 - Opens with a short logo animation, and the installer launches the app when it finishes.
 
 Recordings go to `Videos\Velocity Studio` by default (Settings -> Output).
+
+## Velocity Link
+A two-PC setup without capture cards: play on one PC, stream or record from another.
+
+1. **Sending PC** (for example your gaming PC): Settings -> Network -> switch on **Share this PC's output on the local network**, then Apply. Note the 6-digit pairing code. The first time, Windows may ask whether Velocity Studio may use the network: allow it on **private** networks.
+2. **Receiving PC** (for example your streaming PC): under Sources press **+** -> **Velocity Link (another PC)**, pick the sending PC from the list (or type its IP address), enter the pairing code and Add.
+
+The receiving PC gets the sender's active scene as a normal source (move, crop and layer it like any other) and its mixed audio as a mixer channel. Both PCs must be on the same network.
+
+How it works: the video is encoded with the sending GPU's hardware H.264 encoder and sent peer-to-peer with WebRTC (encrypted with DTLS-SRTP), which adapts the bitrate to the network, so it also works over Wi-Fi. Maximum bitrate is set on the sending PC (20 Mbps suits Wi-Fi, 40-80 Mbps wired). The sending PC answers on TCP port 47817 and announces itself with UDP broadcasts on port 47818; it only listens while sharing is switched on. The pairing code keeps other people on the network from watching (5 wrong codes locks that address out for a minute); it travels unencrypted on your LAN, so use **New code** if you share the network with people you don't trust. It is not NDI-compatible: it works between Velocity Studio PCs only.
 
 ## Building the installer
 Builds a Windows NSIS installer (`dist\Velocity Studio Setup <version>.exe`) from the current working folder.

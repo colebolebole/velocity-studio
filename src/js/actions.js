@@ -1,7 +1,7 @@
 // State-changing operations on scenes, sources and audio channels.
 import { state, emit, save, activeScene, selectedItem, newItem, newScene, newAudioChannel, BASE_W, BASE_H } from './store.js';
 import { uid, deepClone, clamp, h } from './util.js';
-import { acquire, invalidate, sync, getRes } from './resources.js';
+import { acquire, invalidate, sync, getRes, keyFor } from './resources.js';
 import * as audio from './audio.js';
 import { sourceDialog, uniqueName, kindInfo } from './source-dialog.js';
 import { toast, promptBox, confirmBox, modal, field, select } from './widgets.js';
@@ -110,10 +110,20 @@ export async function addSource(kind) {
   sc.items.push(item);
   state.selectedItemId = item.id;
   changed('items', 'selection');
+  if (kind === 'link') ensureLinkChannel(item);
   const res = await acquire(item);
   if (res && res.status === 'ok') placeItem(item, res);
   else if (res) toast(`${kindInfo(kind).label}: ${res.error}`, { kind: 'error' });
   changed('items');
+}
+
+/** A Velocity Link source brings the other PC's audio: give it a mixer channel (once per link). */
+function ensureLinkChannel(item) {
+  const key = keyFor(item);
+  if (state.audio.some((c) => c.kind === 'link' && c.linkKey === key)) return;
+  state.audio.push({ ...newAudioChannel('link', `${item.name}`.slice(0, 32)), linkKey: key });
+  audio.syncChannels();
+  changed('audio');
 }
 
 export async function editSource(item) {

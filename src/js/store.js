@@ -30,6 +30,8 @@ export const DEFAULT_SETTINGS = {
   ffmpegDeclined: false, // chose "Not now" on the first-launch ffmpeg download
   // Stream keys are NOT stored here (see stream.js / main.js secrets).
   stream: { service: 'twitch', servers: {}, bitrate: 6000, audioBitrate: 160, height: 0, fps: 0, encoder: 'auto', preset: 'veryfast', reconnect: true },
+  // Velocity Link: share this PC's output on the local network (off until switched on in Settings -> Network).
+  link: { enabled: false, name: '', code: '', bitrate: 20 },
 };
 
 export const state = {
@@ -104,6 +106,7 @@ function mergeSettings(saved) {
     ...def, ...saved,
     hotkeys: { ...def.hotkeys, ...saved.hotkeys },
     stream: { ...def.stream, ...saved.stream },
+    link: { ...def.link, ...saved.link },
     tuning,
   };
   delete out.nvenc; delete out.amf;

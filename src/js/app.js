@@ -8,6 +8,7 @@ import * as ui from './ui.js';
 import * as recorder from './recorder.js';
 import * as cmd from './commands.js';
 import * as stream from './stream.js';
+import * as link from './link.js';
 import { fitWhenReady } from './actions.js';
 import { setAppInfo, applyHotkeys } from './settings.js';
 import { toast } from './widgets.js';
@@ -39,6 +40,7 @@ async function boot() {
   audio.init();
   preview.init();
   ui.init();
+  link.init(info); // Velocity Link: starts sharing again if it was switched on
   preview.bindEvents(on);
 
   if (state.firstRun) {

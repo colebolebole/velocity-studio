@@ -2,6 +2,8 @@
 // Resources are shared by key and released a few seconds after nothing needs them.
 import { state, activeScene } from './store.js';
 import { sleep } from './util.js';
+import * as link from './link.js';
+import * as audio from './audio.js';
 
 const live = new Map(); // key -> res
 const RELEASE_DELAY = 6000;
@@ -24,6 +26,7 @@ export function keyFor(item) {
     case 'camera': return `camera:${p.deviceId || 'default'}:${p.res || 'auto'}`;
     case 'image': return `image:${item.id}`;
     case 'text': return `text:${item.id}`;
+    case 'link': return link.linkKey(p);
     default: return null;
   }
 }
@@ -53,6 +56,7 @@ export function acquire(item) {
     } catch (err) {
       res.status = 'error';
       res.error = (err && (err.message || err.name)) || String(err);
+      if (item.kind === 'link') scheduleRetry(res);
     }
     return res;
   })();
@@ -115,8 +119,43 @@ async function open(res, item) {
       res.height = c.height;
       break;
     }
+    case 'link': {
+      const { pc, stream, ctl } = await link.connect(p);
+      res.pc = pc; // diagnostics (connection stats)
+      try {
+        await attachVideo(res, stream);
+      } catch {
+        pc.close();
+        throw new Error('Connected, but no picture arrived. Check the firewall on both PCs.');
+      }
+      const base = res.dispose;
+      res.dispose = () => { audio.setLinkStream(res.key, null); try { pc.close(); } catch { /* ignore */ } base(); };
+      audio.setLinkStream(res.key, stream);
+      let lostTimer = null;
+      const lost = () => {
+        if (res.status === 'error' || live.get(res.key) !== res) return;
+        res.status = 'error'; res.error = 'Connection to the other PC lost'; scheduleRetry(res);
+      };
+      ctl.addEventListener('close', lost); // the other PC hung up (sharing switched off, app closed)
+      pc.addEventListener('connectionstatechange', () => {
+        const st = pc.connectionState;
+        clearTimeout(lostTimer);
+        if (st === 'failed' || st === 'closed') lost();
+        else if (st === 'disconnected') lostTimer = setTimeout(() => { if (pc.connectionState !== 'connected') lost(); }, 5000); // Wi-Fi hiccup vs gone
+      });
+      break;
+    }
     default: break;
   }
+}
+
+/** Network sources come back by themselves: keep reconnecting while the scene still shows them. */
+function scheduleRetry(res) {
+  if (res.retryTimer) return;
+  res.retryTimer = setTimeout(() => {
+    res.retryTimer = null;
+    if (live.get(res.key) === res && res.status === 'error') { release(res); sync(); }
+  }, 4000);
 }
 
 async function attachVideo(res, stream) {
@@ -155,6 +194,7 @@ function dispose(res) {
 
 function release(res) {
   clearTimeout(res.releaseTimer);
+  clearTimeout(res.retryTimer);
   if (live.get(res.key) === res) live.delete(res.key);
   dispose(res);
 }

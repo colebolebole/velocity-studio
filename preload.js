@@ -33,6 +33,13 @@ contextBridge.exposeInMainWorld('api', {
   compressStart: (o) => invoke('compress:start', o),
   compressCancel: (id) => ipcRenderer.send('compress:cancel', id),
   onCompressProgress: (cb) => ipcRenderer.on('compress:progress', (_e, d) => cb(d)),
+  // Velocity Link (network output / source)
+  linkConfigure: (o) => invoke('link:configure', o),
+  linkStatus: () => invoke('link:status'),
+  linkDiscover: () => invoke('link:discover'),
+  linkConnect: (o) => invoke('link:connect', o),
+  linkAnswer: (reqId, a) => ipcRenderer.send('link:answer', reqId, a),
+  onLinkOffer: (cb) => ipcRenderer.on('link:offer', (_e, d) => cb(d)),
   benchRun: (o) => invoke('bench:run', o),
   benchCancel: () => invoke('bench:cancel'),
   onBenchProgress: (cb) => { const f = (_e, d) => cb(d); ipcRenderer.on('bench:progress', f); return () => ipcRenderer.removeListener('bench:progress', f); },

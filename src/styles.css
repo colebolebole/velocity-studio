@@ -901,3 +901,15 @@ body.is-active-rec #transport, body.is-live #transport { backdrop-filter: none; 
 body.is-active-rec #transport, body.is-live #transport { background: rgba(6, 14, 18, .94); }
 body.is-active-rec .stage-empty-card, body.is-live .stage-empty-card,
 body.is-active-rec .stage-empty-icon, body.is-live .stage-empty-icon { animation: none; }
+/* ---------- Velocity Link ---------- */
+.link-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; min-height: 64px; margin-bottom: 14px; }
+.link-list .grid-empty { grid-column: 1 / -1; }
+.link-peer { display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left; background: var(--bg-2); border: 1px solid var(--line-2); border-radius: 10px; color: var(--text); transition: border-color .12s, background .12s; }
+.link-peer:hover { border-color: var(--line-3); background: rgba(127, 226, 247, .05); }
+.link-peer.selected { border-color: var(--accent); background: var(--accent-soft); }
+.link-peer-ic { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 9px; color: var(--accent); background: var(--accent-soft); }
+.link-peer-text { display: flex; flex-direction: column; min-width: 0; }
+.link-peer-text b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-peer-text small { color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.link-code { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: var(--radius); background: var(--bg-2); border: 1px solid var(--line-2); font: 600 18px/1 var(--font-display); letter-spacing: .22em; font-variant-numeric: tabular-nums; color: var(--accent-hi); user-select: text; }
+.link-code-in { font-variant-numeric: tabular-nums; letter-spacing: .18em; }
