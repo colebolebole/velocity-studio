@@ -1,6 +1,6 @@
 {
   "name": "velocity-studio",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "Velocity Studio - an OBS-style screen recorder and streamer",
   "main": "main.js",
   "desktopName": "velocity-studio.desktop",
