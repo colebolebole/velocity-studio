@@ -6,6 +6,7 @@ const {
 const net = require('net');
 const { overlayFor } = require('./taskbar');
 const setupLink = require('./link-main');
+const setupVlp = require('./vlp-main');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -130,6 +131,7 @@ app.on('second-instance', () => {
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => {
   try { link.close(); } catch { /* ignore */ }
+  try { if (vlp) vlp.close(); } catch { /* ignore */ }
   globalShortcut.unregisterAll();
   for (const r of recs.values()) { try { r.stream.end(); } catch { /* ignore */ } }
   for (const s of streams.values()) { try { s.closed = true; if (s.proc) s.proc.kill(); } catch { /* ignore */ } }
@@ -140,7 +142,9 @@ app.on('will-quit', () => {
 /* App info                                                            */
 /* ------------------------------------------------------------------ */
 // Velocity Link: share this PC's output with another Velocity Studio on the network (see link-main.js).
-const link = setupLink({ ipcMain, getWin: () => win });
+// Velocity Link Protocol: the low-latency transport. VLP_DISABLE=1 makes this PC answer like 1.5.1 (WebRTC only), for testing.
+const vlp = process.env.VLP_DISABLE ? null : setupVlp({ ipcMain, getWin: () => win });
+const link = setupLink({ ipcMain, getWin: () => win, vlp });
 
 ipcMain.handle('app:info', () => ({
   hostname: os.hostname(),

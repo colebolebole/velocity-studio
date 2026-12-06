@@ -3,6 +3,7 @@
 import { state, activeScene } from './store.js';
 import { sleep } from './util.js';
 import * as link from './link.js';
+import * as vlp from './vlp.js';
 import * as audio from './audio.js';
 
 const live = new Map(); // key -> res
@@ -120,6 +121,15 @@ async function open(res, item) {
       break;
     }
     case 'link': {
+      const lostVlp = (why) => {
+        if (res.status === 'error' || live.get(res.key) !== res) return;
+        res.status = 'error'; res.error = why || 'Connection to the other PC lost'; scheduleRetry(res);
+      };
+      // Velocity Link Protocol first (lowest latency); a PC on 1.5.1 or older only answers WebRTC.
+      const viaVlp = await link.withRediscovery(p, async (pp) => {
+        try { await vlp.open(res, pp, { client: link.shareName(), audioKey: res.key, onLost: lostVlp }); return true; } catch (e) { if (e.unsupported) return false; throw e; }
+      });
+      if (viaVlp) break;
       const { pc, stream, ctl } = await link.connect(p);
       res.pc = pc; // diagnostics (connection stats)
       try {

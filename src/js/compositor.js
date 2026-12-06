@@ -19,6 +19,10 @@ let recordingFlag = false;
 let frameHook = null;
 /** Called after every composited frame (used by the hardware-encoder recording path). */
 export const setFrameHook = (fn) => { frameHook = fn; };
+// Extra per-frame callbacks (the Velocity Link Protocol encoder), called after the recording hook.
+const extraHooks = new Set();
+export const addFrameHook = (fn) => { extraHooks.add(fn); };
+export const removeFrameHook = (fn) => { extraHooks.delete(fn); };
 export const setRecordingFlag = (v) => { recordingFlag = v; };
 // The captureStream() track only needs a new frame requested while MediaRecorder is actually reading it;
 // pushing a frame into it on every tick otherwise costs the GPU process real time for nobody's benefit.
@@ -99,6 +103,7 @@ function draw() {
   ctx.globalAlpha = 1;
   if (captureUsers.size && videoTrack && videoTrack.requestFrame) videoTrack.requestFrame();
   if (frameHook) frameHook();
+  for (const fn of extraHooks) fn();
 }
 
 function drawItem(item) {

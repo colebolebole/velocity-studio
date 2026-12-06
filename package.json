@@ -35,6 +35,7 @@
       "preload.js",
       "taskbar.js",
       "link-main.js",
+      "vlp-main.js",
       "ffmpeg-builds.js",
       "ffmpeg-setup.js",
       "src/**/*",

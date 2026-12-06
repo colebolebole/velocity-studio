@@ -7,13 +7,14 @@ let ctx = null;
 let dest = null;
 const channels = new Map(); // id -> { cfg, stream, gain, splitter, an:[L,R], buf, hold:[,], status, error }
 
-// AudioWorklet that taps the final mix as interleaved 48 kHz stereo float32 in 20 ms blocks (for live streaming).
+// AudioWorklets: "pcm-tap" taps the final mix as interleaved 48 kHz stereo float32 in 5 ms blocks (live streaming and
+// Velocity Link); "vlp-player" plays audio arriving over Velocity Link through a small self-tuning buffer.
 const TAP_CODE = `
 class PcmTap extends AudioWorkletProcessor {
   constructor() {
     super();
     this.active = false;
-    this.buf = new Float32Array(960 * 2);
+    this.buf = new Float32Array(240 * 2); // 5 ms: small blocks keep Velocity Link audio latency low
     this.n = 0;
     this.port.onmessage = (e) => { this.active = !!e.data; this.n = 0; };
   }
@@ -35,10 +36,64 @@ class PcmTap extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('pcm-tap', PcmTap);`;
+registerProcessor('pcm-tap', PcmTap);
+// Plays 16-bit stereo PCM arriving over Velocity Link. It starts once target frames are buffered, nudges the read
+// speed by one frame per render quantum to stay near the target (absorbs clock drift between the two PCs without
+// audible jumps), raises the target after an underrun and lets it creep back down when the network is calm.
+class VlpPlayer extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.cap = sampleRate; // 1 s ring
+    this.buf = new Float32Array(this.cap * 2);
+    this.r = 0; this.w = 0; this.n = 0;
+    this.minTarget = Math.round(sampleRate * 0.006); // 6 ms
+    this.target = Math.round(sampleRate * 0.012);   // start at 12 ms (no clicks while it settles), then creep down
+    this.playing = false; this.underruns = 0; this.calm = 0; this.statAt = 0; this.alive = true;
+    this.port.onmessage = (e) => {
+      if (e.data && e.data.stop) { this.alive = false; return; }
+      const s = new Int16Array(e.data);
+      const frames = s.length >> 1;
+      const over = this.n + frames - this.cap;
+      if (over > 0) { this.r = (this.r + over) % this.cap; this.n -= over; }
+      let w = this.w;
+      for (let i = 0; i < frames; i++) {
+        this.buf[w * 2] = s[2 * i] / 32768;
+        this.buf[w * 2 + 1] = s[2 * i + 1] / 32768;
+        w = w + 1 === this.cap ? 0 : w + 1;
+      }
+      this.w = w; this.n += frames;
+    };
+  }
+  process(_inputs, outputs) {
+    if (!this.alive) return false;
+    const L = outputs[0][0];
+    const R = outputs[0][1] || L;
+    const q = L.length;
+    if (!this.playing) { if (this.n >= this.target) this.playing = true; else return true; }
+    if (this.n < q) {
+      for (let i = 0; i < this.n; i++) { L[i] = this.buf[this.r * 2]; R[i] = this.buf[this.r * 2 + 1]; this.r = (this.r + 1) % this.cap; }
+      this.n = 0;
+      this.underruns++; this.calm = 0; this.playing = false;
+      this.target = Math.min(Math.round(sampleRate * 0.1), this.target + Math.round(sampleRate * 0.0025));
+      return true;
+    }
+    const excess = this.n - this.target;
+    if (excess > sampleRate * 0.02) { this.r = (this.r + excess) % this.cap; this.n -= excess; } // a burst piled up: jump back to the target
+    let take = q;
+    if (this.n > this.target + q) take = q + 1;
+    else if (this.n < this.target - (q >> 1) && this.n > q + 1) take = q - 1;
+    for (let i = 0; i < q; i++) { const k = (this.r + Math.floor((i * take) / q)) % this.cap; L[i] = this.buf[k * 2]; R[i] = this.buf[k * 2 + 1]; }
+    this.r = (this.r + take) % this.cap; this.n -= take;
+    if (++this.calm > 750) { this.calm = 0; this.target = Math.max(this.minTarget, this.target - Math.round(sampleRate * 0.0005)); }
+    if (currentTime - this.statAt > 0.5) { this.statAt = currentTime; this.port.postMessage({ bufferedMs: (this.n * 1000) / sampleRate, targetMs: (this.target * 1000) / sampleRate, underruns: this.underruns }); }
+    return true;
+  }
+}
+registerProcessor('vlp-player', VlpPlayer);`;
 
 let tap = null;
-let pcmCb = null;
+const pcmListeners = new Set();
+let streamPcm = null;
 let tapBus = null; // gain node every channel also feeds, which goes to the tap
 
 export function init() {
@@ -72,23 +127,47 @@ async function initTap() {
     await ctx.audioWorklet.addModule(url);
     URL.revokeObjectURL(url);
     tap = new AudioWorkletNode(ctx, 'pcm-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
-    tap.port.onmessage = (e) => { if (pcmCb) pcmCb(e.data); };
+    tap.port.onmessage = (e) => { for (const fn of pcmListeners) fn(e.data); };
     const mute = ctx.createGain();
     mute.gain.value = 0;
     tapBus.connect(tap);
     tap.connect(mute).connect(ctx.destination); // must reach the destination for the worklet to be pulled
-    tap.port.postMessage(!!pcmCb);
+    tap.port.postMessage(pcmListeners.size > 0);
   } catch (err) {
     console.error('Audio tap unavailable (streaming audio disabled):', err);
   }
 }
 
-/** Receive the mixed audio as Float32 PCM ArrayBuffers (pass null to stop). */
+/** Live streaming's listener for the mixed audio as Float32 PCM ArrayBuffers (pass null to stop). */
 export function setPcmListener(cb) {
-  pcmCb = cb;
-  if (tap) tap.port.postMessage(!!cb);
+  if (streamPcm) pcmListeners.delete(streamPcm);
+  streamPcm = cb;
+  if (cb) pcmListeners.add(cb);
+  if (tap) tap.port.postMessage(pcmListeners.size > 0);
+}
+/** More listeners (Velocity Link). Blocks are shared: listeners must not detach or modify them. */
+export function addPcmListener(cb) { pcmListeners.add(cb); if (tap) tap.port.postMessage(true); }
+export function removePcmListener(cb) { pcmListeners.delete(cb); if (tap) tap.port.postMessage(pcmListeners.size > 0); }
+
+/* Velocity Link Protocol audio: a vlp-player node per sending PC, played by that link's mixer channel. */
+const linkNodes = new Map(); // link key -> AudioWorkletNode
+export function createLinkPlayer(key) {
+  if (!tap) return null; // worklets failed to load
+  const node = new AudioWorkletNode(ctx, 'vlp-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+  linkNodes.set(key, node);
+  restartLinkChannels(key);
+  return node;
+}
+export function removeLinkPlayer(key, node) {
+  if (linkNodes.get(key) === node) { linkNodes.delete(key); restartLinkChannels(key); }
+  try { node.port.postMessage({ stop: true }); node.disconnect(); } catch { /* already gone */ }
+}
+function restartLinkChannels(key) {
+  for (const cfg of state.audio) if (cfg.kind === 'link' && linkHostKey(cfg.linkKey) === key) startChannel(cfg);
 }
 export const tapReady = () => !!tap;
+/** Audio output latency of this PC (ms), for diagnostics. */
+export const outputLatencyMs = () => (ctx ? Math.round(((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000) : null);
 
 /** Channels whose device vanished (or loopback after the default output changed) are re-opened. */
 function recoverChannels() {
@@ -184,10 +263,11 @@ export async function startChannel(cfg) {
   const ch = { cfg, stream: null, gain: null, splitter: null, an: [], buf: new Float32Array(1024), hold: [-Infinity, -Infinity], holdAt: [0, 0], status: 'loading', error: '' };
   channels.set(cfg.id, ch);
   try {
-    const stream = await getStream(cfg);
-    if (channels.get(cfg.id) !== ch) { stream.getTracks().forEach((t) => t.stop()); return; }
+    const node = cfg.kind === 'link' ? linkNodes.get(linkHostKey(cfg.linkKey)) : null; // Velocity Link Protocol audio
+    const stream = node ? null : await getStream(cfg);
+    if (channels.get(cfg.id) !== ch) { if (stream && cfg.kind !== 'link') stream.getTracks().forEach((t) => t.stop()); return; }
     ch.stream = stream;
-    const src = ctx.createMediaStreamSource(stream);
+    const src = node || ctx.createMediaStreamSource(stream);
     const gain = ctx.createGain();
     gain.channelCount = 2;
     gain.channelCountMode = 'explicit';
@@ -209,7 +289,7 @@ export async function startChannel(cfg) {
     ch.src = src;
     ch.splitter = splitter;
     ch.status = 'ok';
-    stream.getAudioTracks()[0].addEventListener('ended', () => { ch.status = 'error'; ch.error = 'Device disconnected'; });
+    if (stream) stream.getAudioTracks()[0].addEventListener('ended', () => { ch.status = 'error'; ch.error = 'Device disconnected'; });
   } catch (err) {
     ch.status = 'error';
     ch.error = (err && (err.message || err.name)) || 'Unavailable';

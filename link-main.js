@@ -17,7 +17,7 @@ const PORT = 47817;        // signaling (TCP); falls back to a free port if take
 const BEACON_PORT = 47818; // discovery (UDP broadcast)
 const MAX_BODY = 256 * 1024;
 
-module.exports = function setupLink({ ipcMain, getWin }) {
+module.exports = function setupLink({ ipcMain, getWin, vlp }) {
   const id = crypto.randomUUID();
   let cfg = null; // { name, code } while sharing
   let server = null;
@@ -58,7 +58,8 @@ module.exports = function setupLink({ ipcMain, getWin }) {
     const ip = req.socket.remoteAddress || '';
     if (!cfg) return reply(503, { error: 'Sharing is off on this PC.' });
     if (req.method === 'GET' && req.url === '/info') return reply(200, { app: 'velocity-link', v: 1, name: cfg.name });
-    if (req.method !== 'POST' || req.url !== '/offer') return reply(404, { error: 'Not found.' });
+    // /offer: WebRTC (1.5.0-1.5.1 receivers); /vlp: Velocity Link Protocol handshake (vlp-main.js).
+    if (req.method !== 'POST' || (req.url !== '/offer' && !(req.url === '/vlp' && vlp))) return reply(404, { error: 'Not found.' });
     const f = fails.get(ip);
     if (f && f.until > Date.now()) return reply(429, { error: 'Too many wrong pairing codes. Try again in a minute.' });
 
@@ -77,6 +78,7 @@ module.exports = function setupLink({ ipcMain, getWin }) {
         return reply(403, { error: 'Wrong pairing code.' });
       }
       fails.delete(ip);
+      if (req.url === '/vlp') { const r = await vlp.accept({ ip, m, code: cfg.code }); return reply(r.status, r.body); }
       if (typeof m.sdp !== 'string' || !m.sdp.startsWith('v=0') || m.sdp.length > MAX_BODY) return reply(400, { error: 'Bad offer.' });
       const win = getWin();
       if (!win || win.isDestroyed()) return reply(503, { error: 'Velocity Studio is not ready on the other PC.' });
@@ -129,6 +131,7 @@ module.exports = function setupLink({ ipcMain, getWin }) {
 
   async function configure(o = {}) {
     if (!o.enabled) {
+      if (vlp) vlp.stopSending();
       cfg = null;
       clearInterval(beaconTimer); beaconTimer = null;
       if (beacon) { try { beacon.close(); } catch { /* ignore */ } beacon = null; }

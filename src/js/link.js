@@ -7,6 +7,7 @@ import { state, emit, save } from './store.js';
 import * as compositor from './compositor.js';
 import * as audio from './audio.js';
 import { toast } from './widgets.js';
+import * as vlp from './vlp.js';
 
 export const DEFAULT_PORT = 47817;
 const MAX_VIEWERS = 3;
@@ -34,7 +35,7 @@ function iceDone(pc, ms = 2500) {
 const viewers = new Map(); // id -> { pc, name }
 let viewerSeq = 0;
 export const viewerCount = () => viewers.size;
-export const viewerNames = () => [...viewers.values()].filter((v) => v.connected).map((v) => v.name);
+export const viewerNames = () => [...[...viewers.values()].filter((v) => v.connected).map((v) => v.name), ...vlp.viewerNames()];
 
 /** Start / stop sharing to match settings (call after settings change and at startup). */
 export async function applyConfig() {
@@ -116,7 +117,8 @@ async function onOffer({ reqId, sdp, client, ip }) {
 
 export function init(info) {
   setHostname(info && info.hostname);
-  window.api.onLinkOffer((d) => { onOffer(d); });
+  window.api.onLinkOffer((d) => { onOffer(d); }); // WebRTC: receivers on 1.5.0-1.5.1
+  vlp.initSender(); // Velocity Link Protocol: receivers on 1.5.2+
   if (state.settings.link.enabled) applyConfig();
 }
 
@@ -143,10 +145,14 @@ function boostOffer(sdp, mbps) {
  * If the saved address no longer answers, look the PC up on the network again: its port changes when 47817 is taken,
  * and its IP can change (DHCP). The source's props are updated to the new address.
  */
-export async function connect(p) {
+export const connect = (p) => withRediscovery(p, connectOnce);
+
+/** Run attempt(p); if the PC can't be reached at its saved address, find it again through discovery and retry. */
+export async function withRediscovery(p, attempt) {
   try {
-    return await connectOnce(p);
+    return await attempt(p);
   } catch (err) {
+    if (err && err.unsupported) throw err;
     const host = (p.host || '').trim().toLowerCase();
     const port = Number(p.port) || DEFAULT_PORT;
     const find = (peers) => peers.find((x) => x.host === host && x.port !== port)
@@ -167,7 +173,7 @@ export async function connect(p) {
       throw new Error('Found the other PC at a new address, reconnecting…');
     }
     save();
-    return connectOnce(p);
+    return attempt(p);
   }
 }
 
