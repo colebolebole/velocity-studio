@@ -100,10 +100,12 @@ function recoverChannels() {
 
 /* ---- source selection: one dropdown value per channel ---- */
 export const SYSTEM_AUDIO = '__system';
-export const sourceValue = (cfg) => (cfg.kind === 'desktop' ? SYSTEM_AUDIO : cfg.kind === 'link' ? cfg.linkKey : (cfg.deviceId || 'default'));
+// Link channels are keyed by the sending PC's address; 1.5.0 also had the port in the key (link:host:port).
+const linkHostKey = (k) => String(k || '').replace(/^(link:[^:]+):\d+$/, '$1');
+export const sourceValue = (cfg) => (cfg.kind === 'desktop' ? SYSTEM_AUDIO : cfg.kind === 'link' ? linkHostKey(cfg.linkKey) : (cfg.deviceId || 'default'));
 export function setSource(cfg, value) {
   if (value === SYSTEM_AUDIO) { cfg.kind = 'desktop'; return; }
-  if (String(value).startsWith('link:')) { cfg.kind = 'link'; cfg.linkKey = value; return; }
+  if (String(value).startsWith('link:')) { cfg.kind = 'link'; cfg.linkKey = linkHostKey(value); return; }
   cfg.kind = 'input';
   cfg.deviceId = value;
 }
@@ -114,7 +116,7 @@ export async function sourceOptions() {
   for (const sc of state.scenes) {
     for (const it of sc.items) {
       if (it.kind !== 'link') continue;
-      const key = `link:${(it.props.host || '').trim().toLowerCase()}:${Number(it.props.port) || 47817}`;
+      const key = `link:${(it.props.host || '').trim().toLowerCase()}`;
       if (!links.has(key)) links.set(key, { value: key, label: `${it.name} (Velocity Link audio)` });
     }
   }
@@ -145,12 +147,12 @@ const linkStreams = new Map(); // link key -> MediaStream
 export function setLinkStream(key, stream) {
   if (stream) linkStreams.set(key, stream); else linkStreams.delete(key);
   if (!ctx) return;
-  for (const cfg of state.audio) if (cfg.kind === 'link' && cfg.linkKey === key) startChannel(cfg);
+  for (const cfg of state.audio) if (cfg.kind === 'link' && linkHostKey(cfg.linkKey) === key) startChannel(cfg);
 }
 
 async function getStream(cfg) {
   if (cfg.kind === 'link') {
-    const s = linkStreams.get(cfg.linkKey);
+    const s = linkStreams.get(linkHostKey(cfg.linkKey));
     const t = s && s.getAudioTracks()[0];
     if (!t) throw new Error('Waiting for the Velocity Link source');
     return new MediaStream([t]);

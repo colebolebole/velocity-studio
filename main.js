@@ -22,6 +22,10 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,We
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Velocity Link: render received video the moment it is decoded instead of buffering it to smooth out jitter.
+// Measured on a LAN, 1080p60: about 14 ms from the sending canvas to the receiving video instead of 70-80 ms
+// (the jitter buffer held 35-50 ms). Only WebRTC uses it, i.e. only Velocity Link sources.
+app.commandLine.appendSwitch('force-fieldtrials', 'WebRTC-ForcePlayoutDelay/min_ms:0,max_ms:0/');
 
 if (!app.requestSingleInstanceLock() && !SELFTEST) {
   app.quit();

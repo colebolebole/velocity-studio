@@ -3,7 +3,7 @@
 // adaptive bitrate (so it copes with Wi-Fi), ~100 ms latency, DTLS-SRTP encrypted. The main process
 // (link-main.js) does discovery and carries the offer / answer between the two PCs; a 6-digit pairing code
 // shown on the sending PC keeps anyone else on the network from watching.
-import { state, emit } from './store.js';
+import { state, emit, save } from './store.js';
 import * as compositor from './compositor.js';
 import * as audio from './audio.js';
 import { toast } from './widgets.js';
@@ -121,7 +121,8 @@ export function init(info) {
 }
 
 /* ------------------------------ receiving PC ------------------------------ */
-export const linkKey = (p) => `link:${(p.host || '').trim().toLowerCase()}:${Number(p.port) || DEFAULT_PORT}`;
+// One key per sending PC (by address): the port can change when 47817 is taken, so it is not part of the key.
+export const linkKey = (p) => `link:${(p.host || '').trim().toLowerCase()}`;
 
 /** Ask the sender to start at a high bitrate (LAN) instead of ramping up from ~300 kbps. Only the copy sent to the
  *  other PC is changed: the x-google-* hints in its remote description configure its encoder. */
@@ -137,8 +138,40 @@ function boostOffer(sdp, mbps) {
   }).join('\r\n');
 }
 
-/** Connect to a sending PC. Resolves { pc, stream, name } once the answer is in (media follows within a moment). */
+/**
+ * Connect to a sending PC. Resolves { pc, stream, name } once the answer is in (media follows within a moment).
+ * If the saved address no longer answers, look the PC up on the network again: its port changes when 47817 is taken,
+ * and its IP can change (DHCP). The source's props are updated to the new address.
+ */
 export async function connect(p) {
+  try {
+    return await connectOnce(p);
+  } catch (err) {
+    const host = (p.host || '').trim().toLowerCase();
+    const port = Number(p.port) || DEFAULT_PORT;
+    const find = (peers) => peers.find((x) => x.host === host && x.port !== port)
+      || (p.peerName ? peers.find((x) => x.name === p.peerName && (x.host !== host || x.port !== port)) : null);
+    let m = null;
+    try {
+      m = find(await window.api.linkDiscover());
+      // The first call only starts listening; senders announce themselves every 2 s.
+      if (!m) { await new Promise((r) => setTimeout(r, 2600)); m = find(await window.api.linkDiscover()); }
+    } catch { /* discovery unavailable */ }
+    if (!m) throw err;
+    const oldKey = linkKey(p);
+    p.host = m.host; p.port = m.port;
+    if (linkKey(p) !== oldKey) {
+      // New IP: the source (and its mixer channel) now go by a new key, so let the normal retry reconnect under it.
+      for (const c of state.audio) if (c.kind === 'link' && (c.linkKey === oldKey || String(c.linkKey).startsWith(`${oldKey}:`))) c.linkKey = linkKey(p);
+      save();
+      throw new Error('Found the other PC at a new address, reconnecting…');
+    }
+    save();
+    return connectOnce(p);
+  }
+}
+
+async function connectOnce(p) {
   const pc = new RTCPeerConnection({ iceServers: [] });
   try {
     const vt = pc.addTransceiver('video', { direction: 'recvonly' });
@@ -162,6 +195,7 @@ export async function connect(p) {
     await pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
     const stream = new MediaStream([vt.receiver.track, at.receiver.track]);
     try { vt.receiver.jitterBufferTarget = 0; } catch { /* lowest latency where supported */ }
+    try { at.receiver.jitterBufferTarget = 0; } catch { /* audio: no extra delay on top of what the network needs */ }
     return { pc, stream, name: r.name, ctl };
   } catch (err) {
     try { pc.close(); } catch { /* ignore */ }
