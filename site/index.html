@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Velocity Studio · Screen recorder and live streamer for Windows</title>
+  <meta name="description" content="A free, open-source screen recorder and live streamer for Windows. Scenes, an audio mixer, GPU encoding on NVIDIA, AMD and Intel, and one-click streaming to Twitch, YouTube, Kick and more.">
+  <meta name="theme-color" content="#04090b">
+  <meta property="og:title" content="Velocity Studio">
+  <meta property="og:description" content="Record and stream without the stutter. Free and open source, for Windows.">
+  <meta property="og:image" content="assets/app.png">
+  <link rel="icon" href="assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:ital,wdth,wght@0,50..150,400..900;1,50..150,400..900&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <a class="brand" href="#top" aria-label="Velocity Studio, back to top">
+      <img src="assets/icon.png" alt="" width="28" height="28">
+      <span>Velocity Studio</span>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#link">Velocity Link</a>
+      <a href="https://github.com/colebolebole/velocity-studio">GitHub</a>
+    </nav>
+    <a class="btn btn-small" href="https://github.com/colebolebole/velocity-studio/releases/latest" data-download>Download</a>
+  </header>
+
+  <section class="hero" id="top">
+    <canvas class="sunset" aria-hidden="true" data-logo="assets/logo-v.png"></canvas>
+    <div class="hero-fade" aria-hidden="true"></div>
+    <div class="vb">
+      <span class="vb-ghost g2"></span>
+      <span class="vb-ghost g1"></span>
+      <button class="vb-lead" type="button" aria-label="Spin the Velocity logo and change the color"></button>
+    </div>
+
+    <div class="hero-copy">
+      <h1>Record and stream without the stutter.</h1>
+      <p class="lede">Velocity Studio is a free, open-source screen recorder and live streamer for Windows. Scenes, an audio mixer, GPU encoding on NVIDIA, AMD and Intel, and one-click streaming to Twitch, YouTube, Kick and more.</p>
+      <div class="actions">
+        <a class="btn" href="https://github.com/colebolebole/velocity-studio/releases/latest" data-download>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3.5v11m0 0-4.5-4.5M12 14.5l4.5-4.5M4.5 15.5v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download for Windows
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/colebolebole/velocity-studio">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.1-1.46-1.1-1.46-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.56 9.56 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+          Source on GitHub
+        </a>
+      </div>
+      <p class="meta"><span data-version>Latest release</span> · Windows 10 and 11 · Free, MIT licensed</p>
+    </div>
+
+    <div class="hero-sentinel" aria-hidden="true"></div>
+  </section>
+
+  <main id="main">
+    <section class="shot" id="features" aria-labelledby="shot-h">
+      <div class="shot-copy">
+        <h2 id="shot-h">One window. Every scene.</h2>
+        <p>Build scenes from displays, windows, webcams, images, text and color. Drag, resize, snap, and crop with Alt+drag right in the live preview. The audio mixer sits beside it, with stereo peak meters and faders from −60 to +12 dB.</p>
+      </div>
+      <figure class="window">
+        <img src="assets/app.png" width="1400" height="880" alt="The Velocity Studio window: scenes and sources on the left, the live preview in the middle with Start Streaming and Start Recording below it, and the audio mixer on the right." loading="lazy" decoding="async">
+      </figure>
+    </section>
+
+    <section class="pipeline" aria-labelledby="pipe-h">
+      <div class="pipeline-copy">
+        <h2 id="pipe-h">Smooth when it counts.</h2>
+        <p>Color conversion, read-back and the hand-off to ffmpeg run in a background worker, several frames deep, so a busy interface never stalls the recording. While you record, the app and ffmpeg run at above-normal priority and the decorative effects switch off.</p>
+        <p>At 1440p60 on an RTX 4070 Ti, under 1% of frames repeat. The old single-threaded path repeated about 17%.</p>
+      </div>
+      <figure class="pipeline-visual">
+        <div class="strip-row">
+          <figcaption><b>Old single-threaded path</b><span>about 17% repeated</span></figcaption>
+          <div class="strip" data-path="old" role="img" aria-label="120 frames with 20 repeated frames marked"></div>
+        </div>
+        <div class="strip-row">
+          <figcaption><b>Background worker</b><span>under 1% repeated</span></figcaption>
+          <div class="strip" data-path="new" role="img" aria-label="120 frames with 1 repeated frame marked"></div>
+        </div>
+        <p class="note">Two seconds at 60 fps, drawn from the measured rates. Each square is a frame; red ones repeat the frame before.</p>
+      </figure>
+    </section>
+
+    <section class="encoders" aria-labelledby="enc-h">
+      <div class="encoders-copy">
+        <h2 id="enc-h">Every encoder your PC has.</h2>
+        <p>Velocity Studio detects each hardware and software encoder, times real encodes at your resolution and frame rate on first launch, and recommends a recording profile and a streaming encoder. Run the benchmark again any time from Settings.</p>
+      </div>
+      <div class="matrix-wrap">
+        <table class="matrix">
+          <caption class="sr">Encoders and the codecs each one supports</caption>
+          <thead>
+            <tr><th scope="col">Encoder</th><th scope="col">H.264</th><th scope="col">HEVC</th><th scope="col">AV1</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">NVIDIA NVENC</th><td><i class="dot" aria-label="Yes"></i></td><td><i class="dot" aria-label="Yes"></i></td><td><i class="dot" aria-label="Yes"></i></td></tr>
+            <tr><th scope="row">AMD AMF</th><td><i class="dot" aria-label="Yes"></i></td><td><i class="dot" aria-label="Yes"></i></td><td><i class="dot" aria-label="Yes"></i></td></tr>
+            <tr><th scope="row">Intel Quick Sync</th><td><i class="dot" aria-label="Yes"></i></td><td><i class="dot" aria-label="Yes"></i></td><td><i class="dot" aria-label="Yes"></i></td></tr>
+            <tr><th scope="row">CPU <small>x264 / x265</small></th><td><i class="dot" aria-label="Yes"></i></td><td><i class="dot" aria-label="Yes"></i></td><td><i class="dot off" aria-label="No"></i></td></tr>
+          </tbody>
+        </table>
+        <p class="note">HEVC and AV1 where your GPU supports them. Frames are converted to NV12 on the GPU and piped to ffmpeg 9.1.</p>
+      </div>
+    </section>
+
+    <section class="live" aria-labelledby="live-h">
+      <h2 id="live-h">Go live anywhere RTMP goes.</h2>
+      <ul class="platforms">
+        <li>Twitch</li><li>YouTube Live</li><li>Kick</li><li>Facebook Live</li><li>Restream</li><li>Any RTMP or RTMPS ingest</li>
+      </ul>
+      <p class="live-copy">CBR with 2-second keyframes, optional downscaling and auto-reconnect. Stream keys are encrypted with Windows DPAPI and never written to the settings file. Record and stream at the same time.</p>
+    </section>
+
+    <section class="link" id="link" aria-labelledby="link-h">
+      <div class="link-copy">
+        <h2 id="link-h">Two PCs, no capture card.</h2>
+        <p>Play on one PC and stream from the other. Velocity Link sends a PC's scene and mixed audio over your network with its own UDP protocol: about 7–16 ms for video and 15 ms for audio on a local network. A lost packet is resent instead of freezing the picture, and every datagram is encrypted with AES-256-GCM.</p>
+        <p>Turn on sharing on one PC, pick it from the list on the other, and type the 6-digit pairing code.</p>
+      </div>
+      <figure class="link-visual" aria-label="Two PCs: the gaming PC sends its scene to the streaming PC in about 7 to 16 milliseconds.">
+        <div class="pc">
+          <div class="screen"><canvas></canvas></div>
+          <figcaption>Gaming PC <span>sharing</span></figcaption>
+        </div>
+        <div class="wire" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><span>7–16 ms</span></div>
+        <div class="pc">
+          <div class="screen"><canvas></canvas></div>
+          <figcaption>Streaming PC <span>receiving</span></figcaption>
+        </div>
+      </figure>
+    </section>
+
+    <section class="keys" aria-labelledby="keys-h">
+      <h2 id="keys-h">Hands stay on the game.</h2>
+      <ul class="keyrow">
+        <li><kbd class="keycap">F9</kbd><span>Start or stop recording</span></li>
+        <li><kbd class="keycap">F10</kbd><span>Pause</span></li>
+        <li><kbd class="keycap">F11</kbd><span>Screenshot</span></li>
+      </ul>
+      <p class="keys-copy">Global hotkeys work while the window is minimized or covered, and every one can be rebound. Velocity Studio hides itself from your captures, so there's no infinite mirror, and its taskbar button shows a red dot while you record.</p>
+    </section>
+
+    <section class="get" aria-labelledby="get-h">
+      <canvas class="dusk" aria-hidden="true"></canvas>
+      <div class="get-inner">
+        <h2 id="get-h">Free, open source, and yours.</h2>
+        <a class="btn btn-big" href="https://github.com/colebolebole/velocity-studio/releases/latest" data-download>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3.5v11m0 0-4.5-4.5M12 14.5l4.5-4.5M4.5 15.5v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download for Windows <span data-version class="ver"></span>
+        </a>
+        <ul class="facts">
+          <li>Windows 10 and 11. A per-user install, no admin rights needed.</li>
+          <li>The installer isn't signed yet, so SmartScreen may warn about an unknown publisher.</li>
+          <li>On first launch it offers to download ffmpeg (about 120 MB, once) for GPU and x264 encoding.</li>
+          <li>Linux builds (AppImage, .deb, .rpm, pacman, .tar.gz) are on the same release page. They're new and not yet tested on real hardware.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span class="brand"><img src="assets/icon.png" alt="" width="22" height="22"> Velocity Studio</span>
+    <span>MIT licensed. Inspired by OBS Studio, with thanks.</span>
+    <nav aria-label="Project">
+      <a href="https://github.com/colebolebole/velocity-studio">GitHub</a>
+      <a href="https://github.com/colebolebole/velocity-studio/releases">Releases</a>
+      <a href="https://github.com/colebolebole/velocity-studio/blob/main/LICENSE">License</a>
+    </nav>
+  </footer>
+</body>
+</html>
