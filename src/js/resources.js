@@ -8,6 +8,9 @@ import * as audio from './audio.js';
 
 const live = new Map(); // key -> res
 const RELEASE_DELAY = 6000;
+// Sources that can come back on their own (a window or game opened after Velocity, a display reconnected, the other
+// PC of a Velocity Link): keep retrying them while the scene shows them.
+const RETRY_KINDS = new Set(['link', 'window', 'display']);
 
 let host = null;
 function hostEl() {
@@ -47,7 +50,7 @@ export function acquire(item) {
     res.releaseTimer = null;
     return res.ready;
   }
-  res = { key, kind: item.kind, status: 'loading', error: '', el: null, width: 0, height: 0, stream: null, releaseTimer: null };
+  res = { key, kind: item.kind, item, status: 'loading', error: '', el: null, width: 0, height: 0, stream: null, releaseTimer: null };
   live.set(key, res);
   res.ready = (async () => {
     try {
@@ -57,7 +60,7 @@ export function acquire(item) {
     } catch (err) {
       res.status = 'error';
       res.error = (err && (err.message || err.name)) || String(err);
-      if (item.kind === 'link') scheduleRetry(res);
+      if (RETRY_KINDS.has(item.kind)) scheduleRetry(res);
     }
     return res;
   })();
@@ -69,9 +72,12 @@ async function open(res, item) {
   switch (item.kind) {
     case 'display':
     case 'window': {
-      let id = p.sourceId;
-      if (item.kind === 'window') id = await resolveWindow(item);
-      if (!id) throw new Error('Window not found');
+      // The saved capture id goes stale between sessions (a window that was reopened gets a new handle, and
+      // displays can be renumbered), so look the source up again. The resolved id is used only for this stream:
+      // writing it back into the item would change keyFor() while we are being stored under the old key, and the
+      // preview would never find this resource (stuck on "Loading…").
+      const id = item.kind === 'window' ? await resolveWindow(item) : await resolveDisplay(item);
+      if (!id) throw new Error(item.kind === 'window' ? 'Window not found. Waiting for it to open…' : 'Display not found. Waiting for it to connect…');
       const fps = state.settings.fps;
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -159,12 +165,21 @@ async function open(res, item) {
   }
 }
 
-/** Network sources come back by themselves: keep reconnecting while the scene still shows them. */
+/** Retry a failed source after a few seconds, for as long as the scene still shows it. */
 function scheduleRetry(res) {
   if (res.retryTimer) return;
-  res.retryTimer = setTimeout(() => {
+  res.retryTimer = setTimeout(async () => {
     res.retryTimer = null;
-    if (live.get(res.key) === res && res.status === 'error') { release(res); sync(); }
+    if (live.get(res.key) !== res || res.status !== 'error') return;
+    // A missing window or display: only restart once it is back, so the preview keeps showing why it is
+    // missing instead of flashing "Loading…" on every attempt.
+    if (res.item && (res.kind === 'window' || res.kind === 'display')) {
+      const id = await (res.kind === 'window' ? resolveWindow(res.item) : resolveDisplay(res.item)).catch(() => null);
+      if (live.get(res.key) !== res) return; // hidden or removed meanwhile
+      if (!id) { scheduleRetry(res); return; }
+    }
+    release(res);
+    sync();
   }, 4000);
 }
 
@@ -183,7 +198,11 @@ async function attachVideo(res, stream) {
   res.width = video.videoWidth;
   res.height = video.videoHeight;
   const track = stream.getVideoTracks()[0];
-  track.addEventListener('ended', () => { res.status = 'error'; res.error = 'Source ended (closed or disconnected)'; });
+  track.addEventListener('ended', () => {
+    res.status = 'error';
+    res.error = 'Source ended (closed or disconnected)';
+    if (res.kind === 'window' || res.kind === 'display') scheduleRetry(res); // picks it up again when it reopens
+  });
   video.addEventListener('resize', () => { res.width = video.videoWidth; res.height = video.videoHeight; });
   res.dispose = () => { stream.getTracks().forEach((t) => t.stop()); video.srcObject = null; video.remove(); };
 }
@@ -193,8 +212,18 @@ async function resolveWindow(item) {
   const list = await window.api.listSources({ types: ['window'], thumb: 2 });
   let m = list.find((s) => s.id === p.sourceId && (!p.title || s.name === p.title));
   if (!m && p.title) m = list.find((s) => s.name === p.title) || list.find((s) => s.name.includes(p.title) || p.title.includes(s.name));
-  if (m) { p.sourceId = m.id; return m.id; }
-  return null;
+  return m ? m.id : null;
+}
+
+async function resolveDisplay(item) {
+  const p = item.props;
+  const list = await window.api.listSources({ types: ['screen'], thumb: 2 });
+  // Same id still present -> use it. Otherwise match the saved label ("Display 2 (1920×1080)" starts with the
+  // source name "Display 2"), and with a single display there is only one answer.
+  const m = list.find((s) => s.id === p.sourceId)
+    || (p.label && list.find((s) => p.label === s.name || p.label.startsWith(`${s.name} (`)))
+    || (list.length === 1 ? list[0] : null);
+  return m ? m.id : null;
 }
 
 /* ---------- lifecycle ---------- */
