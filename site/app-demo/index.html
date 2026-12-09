@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Velocity Studio (interactive demo)</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body class="sim" inert>
+<!-- Startup animation: the logo's V launches forward and the app opens behind it (js/splash.js). -->
+  
+
+  <header id="titlebar">
+    <div class="brand"><img class="brand-icon" src="icon.png" alt=""><span class="brand-name">Velocity Studio</span></div>
+    <nav id="menubar" aria-label="Main menu"><button class="menu-btn">File</button><button class="menu-btn">Scene</button><button class="menu-btn">Source</button><button class="menu-btn">Tools</button><button class="menu-btn">Help</button></nav>
+    <span class="spacer"></span>
+    <div class="title-actions">
+      <button class="icon-btn" id="btn-notifs" title="Notifications" data-icon="bell" data-size="16"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 10-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.3 19a2 2 0 003.4 0"></path></svg><span id="notif-badge" hidden=""></span></button>
+      <span class="title-sep"></span>
+      <button class="icon-btn panel-toggle on" id="btn-toggle-left" title="Show / hide scenes and sources" data-icon="panel-left" data-size="16"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9.5 4v16"></path></svg></button>
+      <button class="icon-btn panel-toggle on" id="btn-toggle-right" title="Show / hide audio mixer" data-icon="panel-right" data-size="16"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M14.5 4v16"></path></svg></button>
+      <span class="title-sep"></span>
+      <button class="icon-btn" id="btn-folder" title="Open recordings folder" data-icon="folder" data-size="16"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg></button>
+      <button class="icon-btn" id="btn-settings" title="Settings" data-icon="gear" data-size="16"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"></path></svg></button>
+      <button class="icon-btn" id="btn-exit" title="Exit Velocity Studio" data-icon="exit" data-size="16"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"></path></svg></button>
+    </div>
+  </header>
+
+  <main id="workspace">
+    <aside class="side" id="side-left">
+      <section class="dock" id="dock-scenes">
+        <div class="dock-head">
+          <span class="dock-ic" data-icon="scenes" data-size="13"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2"></rect><path d="M8 21h8"></path></svg></span>
+          <span class="dock-title">Scenes</span>
+          <span class="dock-count pop" id="scene-count">4</span>
+        </div>
+        <div class="dock-body list" id="scene-list"><div class="row-item active" data-flip-key="eeg883qosqxt" tabindex="-1"><span class="row-label">Starting Soon</span><span class="row-badge">2</span></div><div class="row-item " data-flip-key="zgh7ua2qsqxt" tabindex="-1"><span class="row-label">Gameplay</span><span class="row-badge">0</span></div><div class="row-item " data-flip-key="nrowjjhzsqxt" tabindex="-1"><span class="row-label">Just Chatting</span><span class="row-badge">2</span></div><div class="row-item " data-flip-key="k3eg7loksqxt" tabindex="-1"><span class="row-label">BRB</span><span class="row-badge">0</span></div></div>
+        <div class="dock-foot">
+          <button class="mini-btn" id="btn-add-scene" title="Add scene" data-icon="plus"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+          <button class="mini-btn" id="btn-del-scene" title="Remove scene" data-icon="minus"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+          <span class="spacer"></span>
+          <button class="mini-btn" id="btn-up-scene" title="Move up" data-icon="up"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
+          <button class="mini-btn" id="btn-down-scene" title="Move down" data-icon="down"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+        </div>
+      </section>
+
+      <section class="dock" id="dock-sources">
+        <div class="dock-head">
+          <span class="dock-ic" data-icon="layers" data-size="13"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg></span>
+          <span class="dock-title">Sources</span>
+          <span class="dock-count pop" id="source-count">2</span>
+        </div>
+        <div class="dock-body list" id="source-list"><div class="row-item source-row  " data-id="l55srhz3sqxt" data-flip-key="l55srhz3sqxt" tabindex="-1"><span class="row-icon"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7V4h14v3M12 4v16M9 20h6"></path></svg></span><span class="row-label" title="Title">Title</span><button class="mini-btn " title="Hide"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button><button class="mini-btn off" title="Lock"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 017.5-1.5"></path></svg></button></div><div class="row-item source-row  " data-id="4chb5gvtsqxt" data-flip-key="4chb5gvtsqxt" tabindex="-1"><span class="row-icon"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="M21 16l-5-5-8 8"></path></svg></span><span class="row-label" title="Sunset">Sunset</span><button class="mini-btn " title="Hide"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button><button class="mini-btn off" title="Lock"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 017.5-1.5"></path></svg></button></div></div>
+        <div class="dock-foot">
+          <button class="mini-btn" id="btn-add-source" title="Add source" data-icon="plus"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+          <button class="mini-btn" id="btn-del-source" title="Remove source" data-icon="minus"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+          <button class="mini-btn" id="btn-props-source" title="Source properties" data-icon="gear"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"></path></svg></button>
+          <span class="spacer"></span>
+          <button class="mini-btn" id="btn-up-source" title="Move up" data-icon="up"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
+          <button class="mini-btn" id="btn-down-source" title="Move down" data-icon="down"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+        </div>
+      </section>
+    </aside>
+
+    <section id="preview-area" aria-label="Preview">
+      <div id="stage" style="width: 732px; height: 411px;">
+        <div id="program"><div class="sim-scene on" data-scene="soon"><img src="scene-a.png" alt=""><canvas class="sim-text" data-text="Starting soon"></canvas></div><div class="sim-scene" data-scene="chat"><img src="scene-b.png" alt=""><canvas class="sim-text" data-text="Just chatting"></canvas></div></div>
+        <div id="scene-veil"></div>
+        <div id="guide-v" class="guide v"></div>
+        <div id="guide-h" class="guide h"></div>
+        <div id="sel" style="display: none; left: 0px; top: 0px; width: 732px; height: 411.75px;"><div class="handle nw" data-h="nw" style="cursor: nwse-resize;"></div><div class="handle n" data-h="n" style="cursor: ns-resize;"></div><div class="handle ne" data-h="ne" style="cursor: nesw-resize;"></div><div class="handle e" data-h="e" style="cursor: ew-resize;"></div><div class="handle se" data-h="se" style="cursor: nwse-resize;"></div><div class="handle s" data-h="s" style="cursor: ns-resize;"></div><div class="handle sw" data-h="sw" style="cursor: nesw-resize;"></div><div class="handle w" data-h="w" style="cursor: ew-resize;"></div></div>
+      </div>
+      <div id="v-bounce" aria-hidden="true" class="" style="--vbsz: 104px;">
+        <img class="vb-ghost g2" src="logo-v.png" alt="" draggable="false" style="transform: translate3d(241.032px, 187.052px, 0px) rotate(-0.344283deg) scale(1, 1);">
+        <img class="vb-ghost g1" src="logo-v.png" alt="" draggable="false" style="transform: translate3d(241.032px, 187.052px, 0px) rotate(-0.344283deg) scale(0.95, 0.95);">
+        <img class="vb-lead" src="logo-v.png" alt="" draggable="false" style="transform: translate3d(238.815px, 183.538px, 0px) rotate(-0.728018deg) scale(0.97, 1.05);">
+      </div>
+      <div id="stage-empty" class="">
+        <div class="stage-empty-card">
+          <div class="stage-empty-icon" data-icon="display" data-size="26"><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg></div>
+          <div class="stage-empty-title">Your scene is empty</div>
+          <div class="stage-empty-sub">Add a display, window, webcam, image or text to start building your scene.</div>
+          <button class="btn primary" id="btn-empty-add" type="button"><span data-icon="plus"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span><span>Add source</span></button>
+        </div>
+      </div>
+      <div id="badges">
+        <div id="rec-badge" class="rec-badge"><span class="rec-dot idle" id="rec-dot"></span><span id="rec-label">Ready</span><span id="rec-time">00:00:00</span><span id="rec-size"></span></div>
+        <div id="live-badge" class="rec-badge live" hidden=""><span class="rec-dot live" id="live-dot"></span><span id="live-label">CONNECTING</span><span id="live-time">00:00:00</span><span id="live-info"></span></div>
+      </div>
+      <div id="pv-chip" aria-hidden="true">1920×1080 · 60 fps</div>
+      <div id="transport" role="toolbar" aria-label="Recording and streaming controls">
+        <div class="transport-main">
+          <button class="btn big stream" id="btn-stream" title="Start / stop streaming"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"></circle><path d="M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.6 5.6a9 9 0 000 12.8M18.4 5.6a9 9 0 010 12.8"></path></svg><span>Start Streaming</span></button>
+          <button class="btn big rec" id="btn-record" title="Start / stop recording"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="currentColor" stroke="none"></circle></svg><span>Start Recording</span><kbd>F9</kbd></button>
+          <span class="transport-sep"></span>
+          <button class="btn transport-icon" id="btn-pause" title="Pause / resume recording" disabled=""><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"></rect><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"></rect></svg><span>Pause Recording</span></button>
+          <button class="btn transport-icon" id="btn-shot" title="Take screenshot" aria-label="Take screenshot"><span data-icon="shot" data-size="18"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg></span></button>
+        </div>
+        <div id="compress-sec" aria-label="Compress the last recording">
+          <div class="cmp-inner">
+            <div class="cmp-idle">
+              <span class="cmp-ic" data-icon="compress" data-size="15"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"></path></svg></span>
+              <div class="cmp-head"><b>Compress</b><span>for sharing</span></div>
+              <div class="cmp-presets">
+                <button class="cmp-chip" data-mb="10" title="Compress to just under 10 MB"><b>10<i>MB</i></b><span>smallest</span></button>
+                <button class="cmp-chip" data-mb="20" title="Compress to just under 20 MB"><b>20<i>MB</i></b><span>balanced</span></button>
+                <button class="cmp-chip" data-mb="50" title="Compress to just under 50 MB"><b>50<i>MB</i></b><span>best quality</span></button>
+              </div>
+              <button class="mini-btn cmp-x" title="Dismiss" data-icon="close" data-size="13"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+            </div>
+            <div class="cmp-busy" hidden="">
+              <div class="cmp-v"></div>
+              <div class="cmp-status"><b class="cmp-phase">Compressing</b><span class="cmp-pct">0%</span></div>
+              <button class="mini-btn cmp-cancel" title="Cancel compression" data-icon="close" data-size="13"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+            </div>
+            <div class="cmp-done" hidden="">
+              <span class="cmp-done-ic" data-icon="check" data-size="14"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span>
+              <div class="cmp-status"><b class="cmp-done-bytes"></b><span class="cmp-done-sub"></span></div>
+              <button class="btn small cmp-show" type="button">Show</button>
+              <button class="mini-btn cmp-x2" title="Dismiss" data-icon="close" data-size="13"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side" id="side-right">
+      <section class="dock" id="dock-mixer">
+        <div class="dock-head">
+          <span class="dock-ic" data-icon="sliders" data-size="13"><svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></span>
+          <span class="dock-title">Audio Mixer</span>
+          <span class="dock-count pop" id="mixer-count">2</span>
+        </div>
+        <div class="dock-body" id="mixer-list"><div class="mixer-ch " data-flip-key="395479g3seqp"><div class="ch-top"><span class="ch-name" title="Desktop Audio">Desktop Audio</span><span class="ch-db">0.0 dB</span></div><div class="ch-status"></div><canvas class="meter" height="12" width="261"></canvas><div class="ch-ctrl"><button class="mini-btn mute " title="Mute"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"></path></svg></button><input type="range" class="fader" min="-60" max="12" step="0.5" value="0" style="--fill: 83.33333333333334%;"><button class="mini-btn" title="Channel options"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"></path></svg></button></div></div><div class="mixer-ch " data-flip-key="6dhtu1zzseqp"><div class="ch-top"><span class="ch-name" title="Mic/Aux">Mic/Aux</span><span class="ch-db">0.0 dB</span></div><div class="ch-status"></div><canvas class="meter" height="12" width="261"></canvas><div class="ch-ctrl"><button class="mini-btn mute " title="Mute"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0014 0M12 18v3"></path></svg></button><input type="range" class="fader" min="-60" max="12" step="0.5" value="0" style="--fill: 83.33333333333334%;"><button class="mini-btn" title="Channel options"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"></path></svg></button></div></div></div>
+        <div class="dock-foot">
+          <button class="mini-btn" id="btn-add-audio" title="Add audio channel" data-icon="plus"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+          <span class="foot-hint">Double-click a fader to reset</span>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer id="statusbar">
+    <span class="st" id="st-enc">AMF H.264 · 16 Mbps → MP4</span>
+    <div id="ticker" hidden=""></div>
+    <span class="spacer"></span>
+    <span class="st" id="st-res">1920×1080 @ 60</span>
+    <span class="st" id="st-fps">60.1 fps</span>
+    <span class="st" id="st-cpu">CPU 21.6%</span>
+    <span class="st" id="st-disk">Free 43.0 GB</span>
+  </footer>
+
+  <div id="modal-root"></div>
+<script type="module" src="js/driver.js"></script>
+</body>
+</html>

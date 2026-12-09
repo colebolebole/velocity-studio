@@ -26,6 +26,7 @@
     </a>
     <nav aria-label="Sections">
       <a href="#features">Features</a>
+      <a href="#share">Compress</a>
       <a href="#link">Velocity Link</a>
       <a href="https://github.com/colebolebole/velocity-studio">GitHub</a>
     </nav>
@@ -43,7 +44,7 @@
 
     <div class="hero-copy">
       <h1>Record and stream without the stutter.</h1>
-      <p class="lede">Velocity Studio is a free, open-source screen recorder and live streamer for Windows. Scenes, an audio mixer, GPU encoding on NVIDIA, AMD and Intel, and one-click streaming to Twitch, YouTube, Kick and more.</p>
+      <p class="lede">Velocity Studio is a free, open-source screen recorder and live streamer for Windows. Scenes, an audio mixer, GPU encoding on NVIDIA, AMD and Intel, and one-click streaming to Twitch, YouTube, Kick and more. Stop a recording and one click makes it small enough to share.</p>
       <div class="actions">
         <a class="btn" href="https://github.com/colebolebole/velocity-studio/releases/latest" data-download>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3.5v11m0 0-4.5-4.5M12 14.5l4.5-4.5M4.5 15.5v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -68,6 +69,31 @@
       </div>
       <figure class="window">
         <img src="assets/app.png" width="1400" height="880" alt="The Velocity Studio window: scenes and sources on the left, the live preview in the middle with Start Streaming and Start Recording below it, and the audio mixer on the right." loading="lazy" decoding="async">
+        <iframe class="app-live" data-src="app-demo/" title="Velocity Studio interface, playing a short demo" width="1400" height="880" tabindex="-1" aria-hidden="true" scrolling="no"></iframe>
+      </figure>
+    </section>
+
+    <section class="share" id="share" aria-labelledby="share-h">
+      <div class="share-copy">
+        <h2 id="share-h">Stop recording. Send it.</h2>
+        <p>The moment a recording ends, Compress opens under the record button. Pick a size and Velocity makes a copy aimed just under it, ready to drop into a chat. The original stays exactly as it was.</p>
+        <ul class="presets" aria-label="Size presets">
+          <li><b>10<i>MB</i></b><span>smallest</span></li>
+          <li><b>20<i>MB</i></b><span>balanced</span></li>
+          <li><b>50<i>MB</i></b><span>best quality</span></li>
+        </ul>
+        <p class="note">Two-pass x264, sized from the clip's length. When the bitrate gets too low for 1080p60 it switches to 720p30, which looks cleaner. A clip that's already small enough is left alone.</p>
+      </div>
+      <figure class="squeeze" data-from="37.4" data-to="9.3" data-target="10">
+        <div class="sq-row">
+          <div class="sq-label"><b>Recording</b><span>37.4 MB</span></div>
+          <div class="sq-cells" data-mb="37.4"></div>
+        </div>
+        <div class="sq-row sq-out">
+          <div class="sq-label"><b>Ready to share</b><span data-count>9.3 MB</span></div>
+          <div class="sq-cells" data-mb="9.3"><span class="sq-target" aria-hidden="true">10 MB</span></div>
+        </div>
+        <figcaption>Measured on a 9-second 1080p60 test clip: 37.4 MB in, 9.3 MB out. One square is one megabyte.</figcaption>
       </figure>
     </section>
 

@@ -1,0 +1,23 @@
+/* Demo-only additions on top of the app's own stylesheet. */
+html, body { overflow: hidden; }
+body.sim { cursor: default; }
+#program { container-type: size; overflow: hidden; background: #000; }
+.sim-scene { position: absolute; inset: 0; opacity: 0; transition: opacity .22s ease; }
+.sim-scene.on { opacity: 1; }
+.sim-scene img { width: 100%; height: 100%; display: block; }
+/* Text source: the app renders it to a canvas and stretches that over the item's box, 900x160 at (120, 150)
+   on the 1920x1080 scene. driver.js draws it with the same code. */
+.sim-text { position: absolute; left: calc(120 / 1920 * 100cqw); top: calc(150 / 1080 * 100cqh); width: calc(900 / 1920 * 100cqw); height: calc(160 / 1080 * 100cqh); }
+.sim-cursor {
+  position: fixed; left: 0; top: 0; z-index: 9999; width: 17px; height: auto; margin: -1px 0 0 -1px;
+  opacity: 0; transform-origin: 2px 2px; will-change: translate; pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .55));
+  transition: opacity .4s ease, scale .12s cubic-bezier(.2, .8, .2, 1);
+}
+.sim-cursor.on { opacity: 1; }
+.sim-cursor.down { scale: .82; }
+.sim-ripple {
+  position: fixed; z-index: 9998; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+  border: 2px solid #7fe2f7; pointer-events: none; animation: sim-ripple .5s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+@keyframes sim-ripple { from { scale: .2; opacity: .9; } to { scale: 1; opacity: 0; } }

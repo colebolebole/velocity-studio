@@ -170,3 +170,50 @@ for (const key of document.querySelectorAll('.keycap')) {
   key.addEventListener('pointerdown', () => key.classList.add('down'));
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) key.addEventListener(ev, () => key.classList.remove('down'));
 }
+
+/* ---------- the app's real interface plays over its screenshot, only while it's on screen ---------- */
+const shotFig = document.querySelector('.shot .window');
+const live = shotFig?.querySelector('.app-live');
+if (live && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const fit = () => { live.style.transform = `scale(${shotFig.clientWidth / 1400})`; };
+  new ResizeObserver(fit).observe(shotFig);
+  let inView = false;
+  const send = () => live.contentWindow?.postMessage({ play: inView }, location.origin);
+  live.addEventListener('load', () => { live.classList.add('ready'); send(); });
+  new IntersectionObserver(([e]) => { if (e.isIntersecting && !live.src) live.src = live.dataset.src; }, { rootMargin: '600px 0px' }).observe(shotFig);
+  new IntersectionObserver(([e]) => { inView = e.intersectionRatio >= 0.4; send(); }, { threshold: [0, 0.4] }).observe(shotFig);
+}
+
+/* ---------- compression: one square per megabyte, the output pops in when it comes into view ---------- */
+const squeeze = document.querySelector('.squeeze');
+if (squeeze) {
+  for (const row of squeeze.querySelectorAll('.sq-cells')) {
+    const mb = parseFloat(row.dataset.mb), out = !!row.closest('.sq-out');
+    const n = out ? 10 : Math.ceil(mb);
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('i');
+      const f = Math.min(1, Math.max(0, mb - i));
+      if (f <= 0) c.className = 'slot';
+      else if (f < 1) { c.className = 'part'; c.style.setProperty('--f', `${Math.round(f * 100)}%`); }
+      c.style.setProperty('--i', i);
+      row.insertBefore(c, row.querySelector(".sq-target"));
+    }
+  }
+  const count = squeeze.querySelector('[data-count]');
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    squeeze.classList.add('armed');
+    count.textContent = '0.0 MB';
+    new IntersectionObserver(([e], io) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      squeeze.classList.add('play');
+      const to = parseFloat(squeeze.dataset.to), t0 = performance.now() + 250, dur = 9 * 55 + 500;
+      const step = (t) => {
+        const p = Math.min(1, Math.max(0, (t - t0) / dur));
+        count.textContent = `${(to * (1 - Math.pow(1 - p, 3))).toFixed(1)} MB`;
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }, { threshold: 0.5 }).observe(squeeze);
+  }
+}
