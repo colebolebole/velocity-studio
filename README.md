@@ -22,6 +22,7 @@
 
 <p align="center">
   <a href="https://github.com/colebolebole/velocity-studio/releases/latest"><b>Download</b></a> ·
+  <a href="https://colebolebole.github.io/velocity-studio/"><b>Website</b></a> ·
   <a href="#features">Features</a> ·
   <a href="#building-the-installer">Build</a> ·
   <a href="#velocity-link">Velocity Link</a> ·
