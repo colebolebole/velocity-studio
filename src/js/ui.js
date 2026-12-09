@@ -10,6 +10,7 @@ import * as recorder from './recorder.js';
 import * as compositor from './compositor.js';
 import * as cmd from './commands.js';
 import * as stream from './stream.js';
+import { paint } from './theme.js';
 import { getRes } from './resources.js';
 import { openSettings, openShortcuts, openAbout } from './settings.js';
 import { initVBounce } from './vbounce.js';
@@ -202,7 +203,7 @@ function drawMeters() {
     grad.addColorStop(1, '#e5483f');
     for (let i = 0; i < 2; i++) {
       const y = Math.floor(i * (barH + dpr));
-      g.fillStyle = '#0f1e24';
+      g.fillStyle = paint.track;
       g.fillRect(0, y, w, barH);
       // Fast attack, slow release — meters glide instead of jittering.
       const target = lv.ok && !m.cfg.muted ? dbPos(lv.peak[i]) : 0;
@@ -211,15 +212,15 @@ function drawMeters() {
       if (fillW > 0) {
         g.fillStyle = grad;
         g.fillRect(0, y, fillW, barH);
-        g.fillStyle = 'rgba(233, 251, 255, .9)';
+        g.fillStyle = paint.edge;
         g.fillRect(Math.max(0, fillW - Math.ceil(dpr * 1.5)), y, Math.ceil(dpr * 1.5), barH);
       }
       if (lv.ok && !m.cfg.muted) {
         const hx = Math.floor(w * dbPos(lv.hold[i]));
-        if (hx > 2) { g.fillStyle = '#e3f1f5'; g.fillRect(hx - Math.ceil(dpr), y, Math.ceil(dpr * 1.5), barH); }
+        if (hx > 2) { g.fillStyle = paint.hold; g.fillRect(hx - Math.ceil(dpr), y, Math.ceil(dpr * 1.5), barH); }
       }
     }
-    g.fillStyle = 'rgba(4,9,11,0.9)';
+    g.fillStyle = paint.tick;
     for (let db = -50; db <= -5; db += 10) g.fillRect(Math.floor(w * dbPos(db)), 0, Math.max(1, Math.round(dpr)), hh);
   }
   requestAnimationFrame(drawMeters);

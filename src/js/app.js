@@ -15,6 +15,7 @@ import { toast } from './widgets.js';
 import * as splash from './splash.js';
 import { maybeRunOnStartup } from './benchmark.js';
 import { setupOnStartup } from './ffmpeg-setup.js';
+import { initTheme } from './theme.js';
 
 /** Taskbar badge (red = recording, amber = paused, cyan = live) and a matching window title. */
 function reportActivity() {
@@ -33,6 +34,7 @@ async function boot() {
   const info = await window.api.info();
   setAppInfo(info);
   load();
+  initTheme(); // theme-boot.js already painted it; this syncs the window chrome and the canvas-drawn colors
   if (!state.settings.recPath) state.settings.recPath = info.defaultRecDir;
   if (info.outDir) state.settings.recPath = info.outDir; // selftest only
 
