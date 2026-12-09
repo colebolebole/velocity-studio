@@ -32,6 +32,9 @@ export const DEFAULT_SETTINGS = {
   stream: { service: 'twitch', servers: {}, bitrate: 6000, audioBitrate: 160, height: 0, fps: 0, encoder: 'auto', preset: 'veryfast', reconnect: true },
   // Velocity Link: share this PC's output on the local network (off until switched on in Settings -> Network).
   link: { enabled: false, name: '', code: '', bitrate: 20 },
+  // Theme (js/theme.js). theme: velocity | carbonquartz | custom:<id>. accent recolors Velocity;
+  // mode picks Carbon (dark), Quartz (light) or follows Windows; custom holds the user's own themes.
+  appearance: { theme: 'velocity', accent: '#33c5e8', mode: 'carbon', custom: [] },
 };
 
 export const state = {
@@ -107,6 +110,7 @@ function mergeSettings(saved) {
     hotkeys: { ...def.hotkeys, ...saved.hotkeys },
     stream: { ...def.stream, ...saved.stream },
     link: { ...def.link, ...saved.link },
+    appearance: { ...def.appearance, ...saved.appearance, custom: Array.isArray((saved.appearance || {}).custom) ? saved.appearance.custom : [] },
     tuning,
   };
   delete out.nvenc; delete out.amf;

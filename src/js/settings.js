@@ -12,6 +12,8 @@ import * as stream from './stream.js';
 import * as link from './link.js';
 import { openBenchmark, driverHint } from './benchmark.js';
 import { installFromSettings } from './ffmpeg-setup.js';
+import { appearancePane } from './appearance.js';
+import { applyTheme } from './theme.js';
 
 let appInfo = null;
 export const setAppInfo = (i) => { appInfo = i; };
@@ -24,7 +26,7 @@ export async function applyHotkeys() {
 }
 
 /** A titled group of fields inside a settings pane. */
-const SECTION_ICONS = { Encoder: 'gauge', File: 'folder', Canvas: 'display', 'Mixer sources': 'mic', Encoding: 'sliders', 'Global hotkeys': 'keyboard', Behavior: 'gear', Reset: 'refresh', Destination: 'stream', Quality: 'gauge', 'Velocity Link': 'link' };
+const SECTION_ICONS = { Encoder: 'gauge', File: 'folder', Canvas: 'display', 'Mixer sources': 'mic', Encoding: 'sliders', 'Global hotkeys': 'keyboard', Behavior: 'gear', Reset: 'refresh', Destination: 'stream', Quality: 'gauge', 'Velocity Link': 'link', Theme: 'palette', 'Theme files': 'folder' };
 function section(title, ...children) {
   return h('section', { class: 'set-section' },
     h('h3', { class: 'set-title' }, h('span', { class: 'set-ic', html: icon(SECTION_ICONS[title] || 'gear', 12) }), title),
@@ -270,7 +272,7 @@ export function openSettings() {
       h('div', { class: 'row tight' }, h('button', {
         class: 'btn',
         type: 'button',
-        onclick: () => { Object.assign(d, deepClone(DEFAULT_SETTINGS), { recPath: d.recPath }); toast('Settings reset. Press Apply to keep them.', { kind: 'warn' }); },
+        onclick: () => { Object.assign(d, deepClone(DEFAULT_SETTINGS), { recPath: d.recPath, appearance: d.appearance }); /* themes are the user's own work: keep them */ toast('Settings reset. Press Apply to keep them.', { kind: 'warn' }); },
       }, 'Reset to defaults'))),
   );
 
@@ -360,8 +362,8 @@ export function openSettings() {
   );
   refreshService();
 
-  const tabs = [['Output', out], ['Video', video], ['Audio', audioPane], ['Stream', streamPane], ['Network', linkPane], ['Hotkeys', hotkeys], ['General', general]];
-  const TAB_ICONS = { Output: 'gauge', Video: 'display', Audio: 'sliders', Stream: 'stream', Network: 'network', Hotkeys: 'keyboard', General: 'gear' };
+  const tabs = [['Output', out], ['Video', video], ['Audio', audioPane], ['Stream', streamPane], ['Network', linkPane], ['Hotkeys', hotkeys], ['Appearance', appearancePane(d, section)], ['General', general]];
+  const TAB_ICONS = { Output: 'gauge', Video: 'display', Audio: 'sliders', Stream: 'stream', Network: 'network', Hotkeys: 'keyboard', Appearance: 'palette', General: 'gear' };
   const nav = h('div', { class: 'tabs-nav' });
   const ind = h('span', { class: 'tab-ind', 'aria-hidden': 'true' });
   nav.append(ind);
@@ -400,7 +402,8 @@ export function openSettings() {
     className: 'settings-modal',
     body: h('div', { class: 'settings-layout' }, nav, content),
     onOpen: ({ close }) => { closeSettings = close; requestAnimationFrame(placeInd); },
-    onClose: () => { closeSettings = null; },
+    // Theme changes preview live; this puts the saved theme back on Cancel (after Apply it is the new one).
+    onClose: () => { closeSettings = null; applyTheme(state.settings.appearance); },
     buttons: [
       { label: 'Cancel', value: null },
       {

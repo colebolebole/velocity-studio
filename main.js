@@ -85,18 +85,44 @@ function defaultRecDir() {
   catch { return path.join(os.homedir(), 'Videos', 'Velocity Studio'); }
 }
 
+// Window background and title-bar button colors follow the theme (js/theme.js). The last ones are remembered so
+// the window opens in the right colors instead of flashing Velocity's dark teal before a light theme loads.
+const HEX = /^#[0-9a-f]{6}$/i;
+const chromeFile = () => path.join(app.getPath('userData'), 'window-chrome.json');
+function savedChrome() {
+  try {
+    const c = JSON.parse(fs.readFileSync(chromeFile(), 'utf8'));
+    if (HEX.test(c.bg) && HEX.test(c.symbol)) return c;
+  } catch { /* first launch, or unreadable: use the default */ }
+  return { bg: '#04090b', symbol: '#b9d3db' };
+}
+let chrome = null;
+ipcMain.handle('window:chrome', (_e, c = {}) => {
+  if (!HEX.test(c.bg) || !HEX.test(c.symbol)) return false;
+  if (win && !win.isDestroyed()) {
+    win.setBackgroundColor(c.bg);
+    try { win.setTitleBarOverlay({ color: c.bg, symbolColor: c.symbol, height: 40 }); } catch { /* no overlay on this platform */ }
+  }
+  if (!chrome || chrome.bg !== c.bg || chrome.symbol !== c.symbol) {
+    chrome = { bg: c.bg, symbol: c.symbol };
+    fs.promises.writeFile(chromeFile(), JSON.stringify(chrome)).catch(() => {});
+  }
+  return true;
+});
+
 function createWindow() {
+  chrome = savedChrome();
   win = new BrowserWindow({
     width: 1400,
     height: 880,
     minWidth: 1080,
     minHeight: 680,
     show: false,
-    backgroundColor: '#04090b',
+    backgroundColor: chrome.bg,
     title: 'Velocity Studio',
     icon: path.join(__dirname, 'src', 'icon.png'),
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#04090b', symbolColor: '#b9d3db', height: 40 },
+    titleBarOverlay: { color: chrome.bg, symbolColor: chrome.symbol, height: 40 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

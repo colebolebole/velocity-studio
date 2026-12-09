@@ -7,7 +7,6 @@
 // (6.1.1), which main.js then uses for those encoders only. If it doesn't rescue any encoder, it is removed.
 import { state, save } from './store.js';
 import { h } from './util.js';
-import { icon } from './icons.js';
 import { modal, toast } from './widgets.js';
 import { createVLoader } from './vloader.js';
 import * as recorder from './recorder.js';
@@ -120,7 +119,6 @@ export async function setupOnStartup() {
   for (;;) {
     const choice = await new Promise((resolve) => {
       show(
-        h('div', { class: 'setup-kicker' }, h('span', { class: 'setup-kicker-ic', html: icon('refresh', 12) }), 'Setup'),
         h('div', { class: 'setup-title' }, 'One last step'),
         h('p', { class: 'setup-text' }, 'Velocity Studio uses ffmpeg, the free open-source video toolkit, to record and stream with your graphics card. It’s a one-time download.'),
         h('div', { class: 'setup-actions' },

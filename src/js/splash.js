@@ -125,7 +125,7 @@ async function run(instant) {
   anims.push(lead.animate(vKeyframes((f) => 1 - smooth(0.62, 0.94, f)), { duration: TOTAL, easing: 'linear', fill: 'forwards' }));
   // Fade the V's own glow out during the pull-back: a blur that scales up 30x with the V would cost GPU time
   // every frame of the flight. (The separate .splash-glow halo carries the light from here on.)
-  const glowOff = lead.animate([{ filter: getComputedStyle(lead).filter }, { filter: 'drop-shadow(0 0 0 rgba(51, 197, 232, 0))' }], { duration: PULL_MS, easing: 'ease-in', fill: 'forwards' });
+  const glowOff = lead.animate([{ filter: getComputedStyle(lead).filter }, { filter: `${getComputedStyle(lead).getPropertyValue('--v-filter').trim() || 'hue-rotate(0deg)'} drop-shadow(0 0 0 transparent)` }], { duration: PULL_MS, easing: 'ease-in', fill: 'forwards' });
   glowOff.finished.then(() => { lead.style.filter = 'none'; glowOff.cancel(); }, () => {});
 
   // Speed trails: the same path, a few frames behind and faint — reads as motion blur without a blur filter.
